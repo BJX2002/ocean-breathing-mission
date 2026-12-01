@@ -493,6 +493,14 @@ export class DiveMapView {
     );
   }
 
+  /** Record benthic evidence bundled into a fixed-station photograph. */
+  recordPhotographForSpecies(speciesId: string): boolean {
+    const subject = this.subjects.find((candidate) => candidate.speciesId === speciesId);
+    if (subject === undefined) return false;
+    const position = subject.position;
+    return subject.tryPhotograph(position.x, position.y) !== null || subject.hasPhoto;
+  }
+
   hasNearbyStation(x: number, y: number): boolean {
     return this.stationPositions.some(
       (station) => Phaser.Math.Distance.Between(x, y, station.x, station.y) <= 128,

@@ -29,8 +29,7 @@ describe('teaching-flow copy', () => {
     const source = readFileSync(`${root}/src/scenes/DiveScene.ts`, 'utf8');
     const screens = [
       section(source, 'private showPastPresentComparison(): void', 'private createTodayPhotoCard('),
-      section(source, 'private showChapter1Recap(): void', 'private showDoQuestion(): void'),
-      section(source, 'private showDoQuestion(): void', 'private showDoBridge(): void'),
+      section(source, 'private showChapter1Recap(): void', 'showDoQuestion(): void'),
     ];
     for (const screen of screens) {
       expect(screen).toContain("i18n.t('common.questionLabel')");
@@ -50,12 +49,22 @@ describe('teaching-flow copy', () => {
     }
   });
 
-  it('separates station photography from the follow-up organism record', () => {
+  it('records representative organisms with each retained station photo', () => {
     expect(zhHant['dive.viewfinderMissionStation']).toContain('觀測點');
     expect(zhHant['dive.viewfinderMissionStation']).not.toContain('生物');
-    expect(zhHant['dive.viewfinderStationSavedNextSubject']).toContain('{species}');
+    expect(zhHant['dive.viewfinderStationSavedWithSubject']).toContain('{species}');
+    expect(zhHant['dive.viewfinderStationSavedWithSubject']).toContain('也記錄');
     expect(en['dive.viewfinderMissionStation']).toContain('observation point');
-    expect(en['dive.viewfinderStationSavedNextSubject']).toContain('{species}');
+    expect(en['dive.viewfinderStationSavedWithSubject']).toContain('{species}');
+  });
+
+  it('uses a cautious causal chain from falling DO to a hypoxic dead zone', () => {
+    expect(zhHant['report.doBridgeConsequence']).toContain('DO 持續下降');
+    expect(zhHant['report.doBridgeConsequence']).toContain('可能離開');
+    expect(zhHant['report.doBridgeConsequence']).toContain('嚴重且持續低氧');
+    expect(zhHant['report.doBridgeConsequence']).toContain('可能死亡');
+    expect(zhHant['report.doBridgeConsequence']).toContain('死亡區');
+    expect(en['report.doBridgeConsequence']).toMatch(/may leave.*may die.*dead zone/i);
   });
 
   it('keeps Traditional Chinese control labels free of English action words', () => {
@@ -71,11 +80,12 @@ describe('teaching-flow copy', () => {
     expect(en['report.recapTryAgain']).toContain('Choose again');
   });
 
-  it('connects the food chain and DO evidence in the final Chapter 1 recap', () => {
-    expect(zhHant['report.recap.q4']).toContain('食物鏈');
-    expect(zhHant['report.recapFoodWebOutcome']).toMatch(/食物鏈.*低氧.*DO/);
-    expect(en['report.recap.q4']).toContain('food chain');
-    expect(en['report.recapFoodWebOutcome']).toMatch(/food chain.*Low DO/i);
+  it('keeps the visible Chapter 1 recap focused on evidence and DO', () => {
+    const source = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
+    const recap = section(source, 'private showChapter1Recap(): void', 'showDoQuestion(): void');
+    expect(recap).not.toContain("question: 'report.recap.q4'");
+    expect(zhHant['report.doQuestionObserve']).not.toContain('食物鏈');
+    expect(en['report.doQuestionObserve']).not.toContain('food chain');
   });
 
   it('defines DO before the Chapter 2 first action', () => {
@@ -104,14 +114,11 @@ describe('teaching-flow copy', () => {
     expect(en['opening.photoHotspotHint']).toMatch(/select.*yellow ring/i);
   });
 
-  it('hides the completed evidence room while the fish-breathing lesson is open', () => {
+  it('hides the completed evidence room while the DO explanation is open', () => {
     const source = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
-    const breathingLesson = section(
-      source,
-      'private showDoQuestion(): void',
-      'private showDoBridge(): void',
-    );
-    expect(breathingLesson).toContain('this.setReportOverlayVisible(false)');
-    expect(breathingLesson).toContain('this.setReportOverlayVisible(true)');
+    const bridge = section(source, 'private showDoBridge(): void', 'private enterChapter2(): void');
+    expect(bridge).toContain('this.setReportOverlayVisible(false)');
+    expect(bridge).toContain('this.setReportOverlayVisible(true)');
+    expect(bridge).toContain('createNarrationTextSequence(');
   });
 });

@@ -13,7 +13,7 @@ describe('iPad touch controls', () => {
     expect(touchSource).toContain('this.actionPressed || this.actionPointerId !== null');
     expect(touchSource).toContain('this.cancelPressed || this.cancelPointerId !== null');
     expect(touchSource).not.toContain('state.action = true');
-    expect(touchSource).toContain('JOYSTICK_Y + 145');
+    expect(touchSource).toContain('JOYSTICK_Y - 145');
     expect(touchSource).toContain("label: '↑'");
     expect(touchSource).toContain("label: '↓'");
     expect(touchSource).toContain("label: '←'");
@@ -44,6 +44,13 @@ describe('iPad touch controls', () => {
     expect(diveSource).toContain('setTouchCancelVisible(this.viewfinderOpen)');
     expect(diveSource).toContain('if (input.cancel && !this.cancelWasDown)');
     expect(diveSource).toContain("inputPrompt(this, 'dive.viewfinderControls')");
+  });
+
+  it('also offers a clickable desktop shutter using the existing capture checks', () => {
+    expect(diveSource).toContain('const shutterControl = new ResearchButton(');
+    expect(diveSource).toContain('shutterControl.onPress(() => {');
+    expect(diveSource).toContain('!this.reportOpen && !this.oxygen.isDepleted');
+    expect(diveSource).toContain('shutterControl.root');
   });
 
   it('has bilingual touch-specific instructions and a landscape guard', () => {

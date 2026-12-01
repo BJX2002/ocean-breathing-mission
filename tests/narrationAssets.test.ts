@@ -7,7 +7,7 @@ const voices = ['can', 'pth', 'eng'] as const;
 
 describe('recorded narration assets', () => {
   it('ships every guided cue in Cantonese, Mandarin, and English', () => {
-    expect(Object.keys(narrationCues)).toHaveLength(43);
+    expect(Object.keys(narrationCues)).toHaveLength(51);
     for (const cueId of Object.keys(narrationCues)) {
       for (const voice of voices) {
         const audioPath = resolve(`public/runtime-public/audio/narration/${voice}/${cueId}.mp3`);
@@ -18,11 +18,13 @@ describe('recorded narration assets', () => {
 
   it('keeps narration optional and highlights only while a cue is playing', () => {
     const scene = readFileSync(resolve('src/scenes/DiveScene.ts'), 'utf8');
+    expect(narrationCues['opening-do-cause'].can).toContain('D O 就係溶解氧');
+    expect(narrationCues['opening-do-cause'].can).toContain('真正嘅海洋學家');
     expect(scene).toContain("this.playNarrationCue('report-today-gallery'");
     expect(scene).toContain("this.playNarrationCue('dive-mission-brief'");
-    expect(scene).toContain("this.playNarrationCue('report-food-lesson'");
-    expect(scene).toContain("this.playNarrationCue('report-food-chain-v2'");
-    expect(scene).toContain("this.playNarrationCue('report-fish-gills-question-v5'");
+    expect(scene).not.toContain("this.playNarrationCue('report-food-lesson'");
+    expect(scene).not.toContain("this.playNarrationCue('report-food-chain-v2'");
+    expect(scene).not.toContain("      'report-fish-gills-question-v5',");
     expect(scene).toContain('automaticKey,');
     expect(scene).toContain("this.playNarrationCue('report-do-bridge'");
     expect(scene).toContain("'feedback-correct-v2'");
@@ -37,8 +39,11 @@ describe('recorded narration assets', () => {
     const service = readFileSync(resolve('src/services/NarrationService.ts'), 'utf8');
     expect(opening).toContain('narrationService.resetAutomaticStarts();');
     expect(dive).toContain('narrationService.resetAutomaticStarts();');
-    expect(lab).toContain("narrationService.play('lab-deployment-guide'");
-    expect(lab).toContain("narrationService.play('lab-ending'");
+    expect(lab).toContain("cue: 'lab-demo-vessel'");
+    expect(lab).toContain("cue: 'lab-demo-fixed'");
+    expect(lab).toContain("cue: 'lab-demo-sensor'");
+    expect(lab).toContain("'lab-ending'");
+    expect(lab).toContain("'lab-investigation-report'");
     expect(lab).toContain("'lab-intro-guide'");
     expect(lab).toContain("'lab-evidence-guide'");
     expect(lab).toContain("'lab-experiment-guide'");
@@ -51,27 +56,27 @@ describe('recorded narration assets', () => {
     expect(service).toContain('this.automaticStarts.clear();');
     expect(service).toContain("window.addEventListener('pointerdown', retry, true)");
     expect(service).toContain('callbacks.automaticKey ?? cue');
+    expect(service).toContain("url.searchParams.set('v', revision)");
   });
 
-  it('uses cache-busted Cantonese prompts for the fish question and correct feedback', () => {
+  it('uses cautious causal language and keeps the retired fish page out of active flow', () => {
     const scene = readFileSync(resolve('src/scenes/DiveScene.ts'), 'utf8');
-    expect(narrationCues['report-fish-gills-question-v5'].can).toContain('食物鏈');
-    expect(narrationCues['report-fish-gills-question-v5'].can).toContain('魚靠身體邊個部位');
-    expect(narrationCues['report-fish-gills-question-v5'].can).toContain('A，魚腮。');
-    expect(narrationCues['report-fish-gills-question-v5'].can).not.toContain('一開一合');
-    expect(narrationCues['report-fish-gills-question-v5'].can).not.toContain('選項');
+    expect(narrationCues['opening-do-cause'].can).toContain('嚴重而且持續低氧');
+    expect(narrationCues['opening-do-cause'].can).toContain('可能死亡');
+    expect(narrationCues['opening-do-cause'].can).toContain('唔可以直接歸因於單一原因');
+    expect(narrationCues['lab-demo-sensor'].can).toContain('唔代表完全唔會污染');
     expect(narrationCues['lab-final-quiz-1'].can).not.toContain('選項');
     expect(narrationCues['lab-final-quiz-1'].pth).not.toContain('选项');
     expect(narrationCues['lab-final-quiz-1'].eng).not.toContain('Options');
     expect(narrationCues['lab-final-quiz-1'].can).not.toContain('把這次調查的重點帶走');
-    expect(narrationCues['lab-experiment-guide'].can).toContain('讓光照射感測膜');
-    expect(narrationCues['lab-experiment-guide'].can).not.toContain('教育模擬');
+    expect(narrationCues['lab-compare-manual'].pth).toContain('一次采样');
+    expect(narrationCues['lab-compare-manual'].pth).toContain('时间');
+    expect(narrationCues['lab-compare-fixed'].pth).toContain('生物附着');
+    expect(narrationCues['lab-compare-sensor'].pth).toContain('多个地点');
+    expect(narrationCues['lab-compare-sensor'].pth).toContain('多个深度');
     expect(narrationCues['feedback-correct-v2'].can).toContain('答對咗');
-    expect(scene).toContain('const answerButtons: ResearchButton[] = [];');
-    expect(scene).toContain('const setAnswerButtonsEnabled = (enabled: boolean): void => {');
-    expect(scene).toContain('answerButtons.forEach((button) => button.setEnabled(enabled));');
-    expect(scene).toContain('if (answerLocked) return;');
-    expect(scene).toContain('onComplete: finishQuestionNarration');
+    expect(scene).toContain('if (page >= questions.length) this.showDoBridge();');
+    expect(scene).not.toContain("requested === 'fish-oxygen'");
   });
 
   it('supports launch-time narration speed and locks progression during playback', () => {
@@ -81,6 +86,7 @@ describe('recorded narration assets', () => {
     const researchUi = readFileSync(resolve('src/ui/ResearchUi.ts'), 'utf8');
 
     expect(preferences).toContain('type NarrationSpeed = 0.85 | 1 | 1.2');
+    expect(preferences).toContain('private narrationSpeed: NarrationSpeed = 1.2');
     expect(menu).toContain("i18n.t('menu.speedLabel')");
     expect(menu).toContain("i18n.t('menu.speedCornerLabel')");
     expect(menu).toContain('experiencePreferences.setNarrationSpeed(speed)');

@@ -106,6 +106,7 @@ export class FoodWebPuzzle {
   private readonly occupiedSlots = new Map<FoodWebZoneId, number>();
   private readonly progressText: Phaser.GameObjects.Text;
   private readonly feedbackText: Phaser.GameObjects.Text;
+  private readonly narrationTextTargets: readonly Phaser.GameObjects.Text[];
   private readonly trayY: number;
   private readonly cardDepth: number;
   private placedCount = 0;
@@ -130,24 +131,24 @@ export class FoodWebPuzzle {
     });
     this.objects.push(panel);
 
-    this.objects.push(
-      scene.add
-        .text(left + 34, top + 24, copy.title, {
-          fontFamily: 'sans-serif',
-          fontSize: '40px',
-          color: '#9cf7ef',
-          fontStyle: 'bold',
-        })
-        .setDepth(depth + 2),
-      scene.add
-        .text(left + 34, top + 70, copy.hint, {
-          fontFamily: 'sans-serif',
-          fontSize: '27px',
-          color: '#9bb9c9',
-          wordWrap: { width: width - 410, useAdvancedWrap: true },
-        })
-        .setDepth(depth + 2),
-    );
+    const titleText = scene.add
+      .text(left + 34, top + 24, copy.title, {
+        fontFamily: 'sans-serif',
+        fontSize: '40px',
+        color: '#9cf7ef',
+        fontStyle: 'bold',
+      })
+      .setDepth(depth + 2);
+    const hintText = scene.add
+      .text(left + 34, top + 70, copy.hint, {
+        fontFamily: 'sans-serif',
+        fontSize: '27px',
+        color: '#9bb9c9',
+        wordWrap: { width: width - 410, useAdvancedWrap: true },
+      })
+      .setDepth(depth + 2);
+    this.narrationTextTargets = [titleText, hintText];
+    this.objects.push(titleText, hintText);
 
     this.progressText = scene.add
       .text(left + width - 34, top + 28, '', {
@@ -682,5 +683,10 @@ export class FoodWebPuzzle {
         ease: 'Cubic.easeOut',
       });
     });
+  }
+
+  /** Visible teaching copy narrated before the drag activity is enabled. */
+  getNarrationTextTargets(): readonly Phaser.GameObjects.Text[] {
+    return this.narrationTextTargets;
   }
 }

@@ -8,13 +8,13 @@
     "objectives": [
       {
         "id": "locate-stations",
-        "textEn": "Locate three historical camera stations.",
-        "textZh": "定位三個歷史相機站。"
+        "textEn": "Locate two historical camera stations.",
+        "textZh": "定位兩個歷史相機站。"
       },
       {
         "id": "photograph-organisms",
-        "textEn": "Photograph at least three representative organisms.",
-        "textZh": "拍攝至少三種代表性生物。"
+        "textEn": "Record two representative organisms with the station photographs.",
+        "textZh": "用定點照片同時記錄兩種代表性生物。"
       },
       {
         "id": "take-do-reading",

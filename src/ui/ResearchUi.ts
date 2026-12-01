@@ -52,6 +52,8 @@ export function createResearchSurface(
 
 export interface ResearchButtonOptions {
   readonly tone?: ResearchButtonTone;
+  /** Gold is used for the currently guided action; aqua preserves legacy screens. */
+  readonly glowTone?: 'aqua' | 'gold' | 'none';
   readonly fontSize?: number;
   readonly lineSpacing?: number;
   readonly depth?: number;
@@ -85,7 +87,10 @@ export class ResearchButton {
     private readonly options: ResearchButtonOptions = {},
   ) {
     this.tone = options.tone ?? 'secondary';
-    this.root = scene.add.container(x, y).setDepth(options.depth ?? 0).setSize(width, height);
+    this.root = scene.add
+      .container(x, y)
+      .setDepth(options.depth ?? 0)
+      .setSize(width, height);
     this.glow = scene.add.graphics().setAlpha(0);
     this.background = scene.add.graphics();
     this.label = scene.add
@@ -115,18 +120,18 @@ export class ResearchButton {
     this.hitArea.on(Phaser.Input.Events.POINTER_OVER, () => {
       if (!this.isEffectivelyEnabled()) return;
       this.paint(true);
-      this.root.setScale(1.018);
+      this.setVisualScale(1.018);
     });
     this.hitArea.on(Phaser.Input.Events.POINTER_OUT, () => {
       this.paint(false);
-      this.root.setScale(1);
+      this.setVisualScale(1);
     });
     this.hitArea.on(Phaser.Input.Events.POINTER_DOWN, () => {
-      if (this.isEffectivelyEnabled()) this.root.setScale(0.985);
+      if (this.isEffectivelyEnabled()) this.setVisualScale(0.985);
     });
     this.hitArea.on(Phaser.Input.Events.POINTER_UP, () => {
       if (!this.isEffectivelyEnabled()) return;
-      this.root.setScale(1.018);
+      this.setVisualScale(1.018);
       options.onPress?.();
     });
   }
@@ -134,6 +139,12 @@ export class ResearchButton {
   public setText(text: string): this {
     this.label.setText(text);
     return this;
+  }
+
+  /** Keep the full hit rectangle stable while the visible button responds. */
+  private setVisualScale(scale: number): void {
+    this.background.setScale(scale);
+    this.label.setScale(scale);
   }
 
   public setTone(tone: ResearchButtonTone): this {
@@ -172,15 +183,45 @@ export class ResearchButton {
     };
     this.background.clear();
     this.background.fillStyle(0x01060b, 0.28);
-    this.background.fillRoundedRect(-this.width / 2 + 4, -this.height / 2 + 7, this.width, this.height, radius);
+    this.background.fillRoundedRect(
+      -this.width / 2 + 4,
+      -this.height / 2 + 7,
+      this.width,
+      this.height,
+      radius,
+    );
     this.background.fillStyle(fillByTone[this.tone], hovered ? 1 : 0.96);
-    this.background.fillRoundedRect(-this.width / 2, -this.height / 2, this.width, this.height, radius);
+    this.background.fillRoundedRect(
+      -this.width / 2,
+      -this.height / 2,
+      this.width,
+      this.height,
+      radius,
+    );
     this.background.lineStyle(2, borderByTone[this.tone], hovered ? 0.95 : 0.58);
-    this.background.strokeRoundedRect(-this.width / 2, -this.height / 2, this.width, this.height, radius);
+    this.background.strokeRoundedRect(
+      -this.width / 2,
+      -this.height / 2,
+      this.width,
+      this.height,
+      radius,
+    );
 
     this.glow.clear();
-    if (this.tone === 'primary' && this.isEffectivelyEnabled()) {
-      this.glow.lineStyle(5, 0xa4fff5, 0.72);
+    const glowTone = this.options.glowTone ?? 'gold';
+    if (this.tone === 'primary' && this.isEffectivelyEnabled() && glowTone !== 'none') {
+      const glowColor = glowTone === 'gold' ? Palette.gold : 0xa4fff5;
+      // A wide translucent rail plus a crisp inner rail produces a soft glow
+      // without a post-processing filter (more reliable on iPad Safari).
+      this.glow.lineStyle(11, glowColor, glowTone === 'gold' ? 0.16 : 0.12);
+      this.glow.strokeRoundedRect(
+        -this.width / 2 - 8,
+        -this.height / 2 - 8,
+        this.width + 16,
+        this.height + 16,
+        radius + 7,
+      );
+      this.glow.lineStyle(4, glowColor, glowTone === 'gold' ? 0.86 : 0.72);
       this.glow.strokeRoundedRect(
         -this.width / 2 - 5,
         -this.height / 2 - 5,
@@ -202,7 +243,7 @@ export class ResearchButton {
       targets: this.glow,
       alpha: { from: 0.12, to: 0.72 },
       scale: { from: 0.995, to: 1.035 },
-      duration: 760,
+      duration: this.options.glowTone === 'gold' ? 1040 : 760,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.InOut',
@@ -210,13 +251,12 @@ export class ResearchButton {
   }
 
   private isEffectivelyEnabled(): boolean {
-    return (
-      this.enabled && (this.options.allowDuringNarration === true || !this.narrationPlaying)
-    );
+    return this.enabled && (this.options.allowDuringNarration === true || !this.narrationPlaying);
   }
 
   private syncEnabledState(): void {
     const enabled = this.isEffectivelyEnabled();
+    this.setVisualScale(1);
     this.root.setAlpha(enabled ? 1 : 0.64);
     if (enabled) this.hitArea.setInteractive({ useHandCursor: true });
     else this.hitArea.disableInteractive();

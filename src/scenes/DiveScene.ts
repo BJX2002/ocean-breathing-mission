@@ -20,8 +20,14 @@ import { OxygenSystem } from '../systems/OxygenSystem';
 import { NormalGameplayHUD } from '../ui/NormalGameplayHUD';
 import { TutorialOverlay } from '../ui/TutorialOverlay';
 import { HelpButton } from '../ui/HelpButton';
-import { FoodWebPuzzle, type FoodWebZoneId } from '../ui/FoodWebPuzzle';
 import { createResearchSurface, ResearchButton } from '../ui/ResearchUi';
+import { createNarrationStatusBar } from '../ui/NarrationStatusBar';
+import { createStoryHandoff } from '../ui/StoryHandoff';
+import {
+  createNarrationHighlightSequence,
+  createNarrationTextSequence,
+  type NarrationHighlightSequence,
+} from '../ui/NarrationHighlight';
 import {
   ensureEdgeTransparentTexture,
   ensureNormalizedTextureSequence,
@@ -37,7 +43,6 @@ import {
   DIVE_FIELD_TASK_COUNT,
   getDiveFieldTask,
   getRequiredSpeciesForStation,
-  getTaskIndexForStation,
   REQUIRED_DIVE_SPECIES_IDS,
 } from '../ui/DiveTaskModel';
 import type { DiveMap, Mission } from '../types';
@@ -45,7 +50,7 @@ import type { DiveMap, Mission } from '../types';
 const EDGE_MARGIN = 70;
 const VESSEL = { x: 650, y: WATER_SURFACE_Y };
 const DIVER_START = { x: VESSEL.x, y: WATER_SURFACE_Y + 170 };
-const REQUIRED_STATION_PHOTOS = 3;
+const REQUIRED_STATION_PHOTOS = 2;
 const DIRECT_DRAG_PICKUP_RADIUS = 150;
 const DIRECT_DRAG_STOP_RADIUS = 22;
 
@@ -141,10 +146,9 @@ export class DiveScene extends Phaser.Scene {
   private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private lessonOverlayObjects: Phaser.GameObjects.GameObject[] = [];
   private lessonOverlayTimers: Phaser.Time.TimerEvent[] = [];
-  private foodWebPuzzle: FoodWebPuzzle | null = null;
-  private foodWebNarrationHighlight: Phaser.GameObjects.Rectangle | null = null;
-  private foodWebNarrationButton: ResearchButton | null = null;
   private doBridgeNarrationPlayed = false;
+  // Kept only for backwards compatibility with the dormant legacy fish-gills
+  // method; that page is no longer reachable from the experience.
   private fishGillsNarrationVisit = 0;
   private directDragPointerId: number | null = null;
   private directDragOffset = new Phaser.Math.Vector2();
@@ -156,20 +160,9 @@ export class DiveScene extends Phaser.Scene {
   };
 
   private readonly onSubjectDiscovered = (payload: GameEventMap['subject:discovered']): void => {
-    const firstDiscovery = !this.observedSpecies.has(payload.speciesId);
     this.observedSpecies.add(payload.speciesId);
     if (this.paused || this.reportOpen || this.viewfinderOpen) return;
-    if (firstDiscovery) {
-      this.showStatus(
-        `${i18n.t('dive.hudSpeciesRecorded')} ${this.observedSpecies.size}/${gameState.getData().species.length}`,
-      );
-    }
     this.requestObservationReview(payload);
-  };
-
-  private readonly onStationDiscovered = (payload: GameEventMap['station:discovered']): void => {
-    if (this.paused || this.reportOpen || this.viewfinderOpen) return;
-    this.showStatus(`${i18n.t('dive.hudMooringLocated')} ${payload.discovered}/${payload.total}`);
   };
 
   private readonly onSubjectInfoRequested = (
@@ -256,7 +249,6 @@ export class DiveScene extends Phaser.Scene {
     this.observedSpecies.clear();
     this.pendingObservationReview = null;
     this.doBridgeNarrationPlayed = false;
-    this.fishGillsNarrationVisit = 0;
     this.directDragPointerId = null;
     this.directDragTarget = null;
     this.directDragOffset.set(0, 0);
@@ -266,14 +258,10 @@ export class DiveScene extends Phaser.Scene {
       'report-today-gallery',
       'report-compare-1',
       'report-compare-2',
-      'report-food-lesson',
-      'report-food-chain-v2',
-      'report-fish-gills-question-v5',
       'report-do-bridge',
       'report-recap-1',
       'report-recap-2',
       'report-recap-3',
-      'report-recap-4-v2',
       'feedback-correct-v2',
       'feedback-try-again',
     ]);
@@ -323,11 +311,11 @@ export class DiveScene extends Phaser.Scene {
 
     new HelpButton(this, () => this.openTutorial(false));
     eventBus.on('oxygen:depleted', this.onDepleted);
-    eventBus.on('station:discovered', this.onStationDiscovered);
     eventBus.on('subject:discovered', this.onSubjectDiscovered);
     eventBus.on('subject:infoRequested', this.onSubjectInfoRequested);
     this.input.keyboard?.on('keydown-ESC', this.onEscape, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+    createNarrationStatusBar(this);
 
     const debugScreenRequested =
       gameState.debugMode && map !== null ? this.applyDebugScreenRequest(map) : false;
@@ -335,7 +323,11 @@ export class DiveScene extends Phaser.Scene {
     // The controls briefing is the final beat of the opening sequence. Show it
     // every time Chapter 1 is deliberately started so saved progress never
     // causes the player to miss the actual instructions.
-    if (gameState.selectedChapter === 1 && !debugScreenRequested) this.showMissionBriefing();
+    // The animated assignment already plays before entering the water.
+    if (gameState.selectedChapter === 1 && !debugScreenRequested) {
+      gameState.tutorialSeen = true;
+      saveService.save(gameState.toSave());
+    }
     this.sharpenVisibleText();
   }
 
@@ -461,6 +453,10 @@ export class DiveScene extends Phaser.Scene {
   private applyDebugScreenRequest(map: DiveMap): boolean {
     const requested = new URLSearchParams(window.location.search).get('screen');
     if (requested === 'dive') return true;
+    if (requested === 'chapter-bridge') {
+      this.time.delayedCall(80, () => this.enterChapter2());
+      return true;
+    }
     if (requested === 'briefing') {
       this.time.delayedCall(80, () => this.showMissionBriefing());
       return true;
@@ -471,22 +467,12 @@ export class DiveScene extends Phaser.Scene {
       this.time.delayedCall(180, () => this.showChapter1Recap());
       return true;
     }
-    if (['report', 'food-chain', 'food-lesson', 'fish-oxygen', 'do'].includes(requested ?? '')) {
+    if (['report', 'do'].includes(requested ?? '')) {
       this.time.delayedCall(120, () => {
         this.completeChapter1();
         if (requested === 'report' && this.registry.get('__legacyComparison') === true) {
           this.time.delayedCall(80, () => this.showPastPresentComparison());
         }
-        if (requested === 'food-chain') {
-          this.time.delayedCall(80, () => {
-            this.destroyLessonOverlay();
-            this.setReportOverlayVisible(true);
-          });
-        }
-        if (requested === 'food-lesson') {
-          this.time.delayedCall(80, () => this.showFoodChainLesson());
-        }
-        if (requested === 'fish-oxygen') this.time.delayedCall(80, () => this.showDoQuestion());
         if (requested === 'do') {
           this.time.delayedCall(80, () => {
             this.setReportOverlayVisible(false);
@@ -496,32 +482,15 @@ export class DiveScene extends Phaser.Scene {
       });
       return true;
     }
-    const subjectMatch = /^subject-viewfinder([123])$/.exec(requested ?? '');
-    if (subjectMatch !== null) {
-      const station = map.cameraStations[Number(subjectMatch[1]) - 1];
-      if (station === undefined) return false;
-      const speciesId = getRequiredSpeciesForStation(station.id);
-      const subject = map.subjects.find((candidate) => candidate.speciesId === speciesId);
-      if (speciesId === null || subject === undefined) return false;
-      const taskIndex = getTaskIndexForStation(station.id);
-      if (taskIndex >= 0) {
-        this.fieldTaskIndex = taskIndex + 1;
-        this.syncGuidedTarget();
-      }
-      this.diver.setPosition(subject.x - 48, subject.y);
-      this.mapView?.update(subject.x - 48, subject.y);
-      this.time.delayedCall(120, () => this.openSubjectViewfinder(station.id, speciesId));
-      return true;
-    }
-    const match = /^viewfinder([123])$/.exec(requested ?? '');
+    const match = /^viewfinder([12])$/.exec(requested ?? '');
     if (match === null) return false;
-    const station = map.cameraStations[Number(match[1]) - 1];
+    const taskIndex = Number(match[1]) - 1;
+    const task = getDiveFieldTask(taskIndex);
+    if (task === null || task.kind !== 'station') return false;
+    const station = map.cameraStations.find((candidate) => candidate.id === task.stationId);
     if (station === undefined) return false;
-    const taskIndex = getTaskIndexForStation(station.id);
-    if (taskIndex >= 0) {
-      this.fieldTaskIndex = taskIndex;
-      this.syncGuidedTarget();
-    }
+    this.fieldTaskIndex = taskIndex;
+    this.syncGuidedTarget();
     this.diver.setPosition(station.x - 72, station.y);
     this.mapView?.update(station.x - 72, station.y);
     this.time.delayedCall(120, () => this.openViewfinder());
@@ -1344,125 +1313,9 @@ export class DiveScene extends Phaser.Scene {
     gameState.markMissionComplete(this.mission.id);
     saveService.save(gameState.toSave());
 
-    const cx = GAME_WIDTH / 2;
-    const cy = GAME_HEIGHT / 2;
-    const panelWidth = 1740;
-    const panelHeight = 830;
-    const top = cy - panelHeight / 2;
-    const dim = this.add
-      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x02060c, 0.78)
-      .setOrigin(0)
-      .setDepth(3000)
-      .setInteractive();
-    const panel = createResearchSurface(this, cx, cy, panelWidth, panelHeight, {
-      depth: 3001,
-      goldRail: true,
-    });
-    const puzzleSpecies = [
-      'blue-damselfish',
-      'hardy-goby',
-      'reef-grouper',
-      'silver-reef-fish',
-    ] as const;
-    const zoneBySpecies: Readonly<Record<(typeof puzzleSpecies)[number], FoodWebZoneId>> = {
-      'blue-damselfish': 'small-fish',
-      'hardy-goby': 'small-fish',
-      'silver-reef-fish': 'small-fish',
-      'reef-grouper': 'predator',
-    };
-    let foodWebComplete = false;
-    let continueButton: Phaser.GameObjects.Text | null = null;
-    const unlockContinue = (): void => {
-      foodWebComplete = true;
-      continueButton
-        ?.setText(i18n.t('report.followBreathingClue'))
-        .setY(top + 670)
-        .setBackgroundColor('#1c7a74')
-        .setColor(Palette.textLight);
-      if (continueButton !== null) this.pulseTextAction(continueButton);
-    };
-    this.foodWebPuzzle = new FoodWebPuzzle(this, {
-      x: cx,
-      y: top + 355,
-      width: panelWidth - 80,
-      height: 690,
-      depth: 3002,
-      cards: puzzleSpecies.map((speciesId) => {
-        return {
-          speciesId,
-          label: this.getSpeciesLabel(speciesId),
-          textureKey: this.getReportSpeciesTextureKey(speciesId),
-          zone: zoneBySpecies[speciesId],
-        };
-      }),
-      copy: {
-        title: i18n.t('report.foodWebDragTitle'),
-        hint: i18n.t('report.foodWebDragHint'),
-        producer: i18n.t('report.foodWebBase'),
-        smallFish: i18n.t('report.foodWebSmallFish'),
-        predator: i18n.t('report.foodWebLargerFish'),
-        seabed: i18n.t('report.foodWebSeabed'),
-        tray: i18n.t('report.foodWebTray'),
-        progress: i18n.t('report.foodWebProgress'),
-        complete: i18n.t('report.foodWebComplete'),
-        wrongZone: i18n.t('report.foodWebWrongZone'),
-      },
-      onComplete: unlockContinue,
-    });
-
-    this.foodWebNarrationHighlight = this.add
-      .rectangle(650, top + 64, 1040, 116, 0xf0c95a, 0.02)
-      .setStrokeStyle(4, Palette.gold, 0.88)
-      .setDepth(3005)
-      .setVisible(false);
-    this.foodWebNarrationButton = new ResearchButton(
-      this,
-      1580,
-      top + 760,
-      300,
-      64,
-      i18n.t('report.aiVoiceReplay'),
-      { tone: 'secondary', fontSize: 20, depth: 3006 },
-    );
-
-    const button = this.add
-      .text(cx, top + 760, i18n.t('report.foodWebLocked'), {
-        fontFamily: 'sans-serif',
-        fontSize: '29px',
-        color: Palette.textLight,
-        backgroundColor: '#24404b',
-        padding: { x: 44, y: 18 },
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5)
-      .setDepth(3002)
-      .setInteractive({ useHandCursor: true });
-    this.overlayObjects = [
-      dim,
-      panel,
-      button,
-      this.foodWebNarrationHighlight,
-      this.foodWebNarrationButton.root,
-    ];
-    continueButton = button;
-    this.foodWebNarrationButton.onPress(() => this.playFoodWebNarration(false));
-    button.on(Phaser.Input.Events.POINTER_UP, () => {
-      if (narrationService.isPlaying()) return;
-      if (!foodWebComplete) {
-        button.setText(i18n.t('report.foodWebLocked'));
-        return;
-      }
-      this.setReportOverlayVisible(false);
-      this.showDoQuestion();
-    });
-    // The six-card activity is the assessment. First teach the one rule it
-    // depends on in a short, hands-on three-card example, then reveal this
-    // already-created puzzle underneath it.
-    this.setReportOverlayVisible(false);
     this.showPastPresentComparison();
     this.sharpenVisibleText();
   }
-
   private showPastPresentComparison(): void {
     if (this.registry.get('__legacyComparison') === true) {
       this.showPastPresentComparisonLegacy();
@@ -1486,7 +1339,7 @@ export class DiveScene extends Phaser.Scene {
     let galleryProgress: Phaser.GameObjects.Text | null = null;
 
     const refreshGalleryGate = (): void => {
-      const complete = viewedStations.size === 3;
+      const complete = viewedStations.size === 2;
       galleryProgress
         ?.setText(
           i18n.t('report.todayGalleryProgress').replace('{done}', String(viewedStations.size)),
@@ -1539,16 +1392,17 @@ export class DiveScene extends Phaser.Scene {
           .setDepth(4104),
       );
 
-      ['station-1', 'station-2', 'station-3'].forEach((stationId, index) => {
+      ['station-1', 'station-3'].forEach((stationId, index) => {
+        const stationNumber = stationId.slice(-1);
         objects.push(
           ...this.createTodayPhotoCard(
             stationId,
-            500 + index * 460,
+            700 + index * 520,
             405,
             410,
             270,
             4102,
-            `${index + 1} · ${i18n.t(`dive.station${index + 1}`)}`,
+            `${index + 1} · ${i18n.t(`dive.station${stationNumber}`)}`,
             viewedStations.has(stationId),
             () => {
               viewedStations.add(stationId);
@@ -1655,7 +1509,7 @@ export class DiveScene extends Phaser.Scene {
         };
         voiceButton.onPress(() => playGalleryNarration(false));
         next.onPress(() => {
-          if (viewedStations.size < 3) {
+          if (viewedStations.size < 2) {
             galleryProgress?.setText(i18n.t('report.todayGalleryNeedAll')).setColor('#ffcf78');
             return;
           }
@@ -1756,7 +1610,7 @@ export class DiveScene extends Phaser.Scene {
               return;
             }
             const advance = (): void => {
-              if (page >= questions.length) this.showFoodChainLesson();
+              if (page >= questions.length) this.showDoBridge();
               else {
                 page += 1;
                 render();
@@ -2114,7 +1968,7 @@ export class DiveScene extends Phaser.Scene {
           this.time.delayedCall(520, () => {
             if (page === questions.length - 1) {
               clear();
-              this.showFoodChainLesson();
+              this.showDoBridge();
             } else {
               page += 1;
               render();
@@ -2126,273 +1980,6 @@ export class DiveScene extends Phaser.Scene {
     };
 
     render();
-  }
-
-  private showFoodChainLesson(): void {
-    this.destroyLessonOverlay();
-    const objects: Phaser.GameObjects.GameObject[] = [];
-    const add = <T extends Phaser.GameObjects.GameObject>(object: T): T => {
-      objects.push(object);
-      return object;
-    };
-    add(
-      this.add
-        .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x02060c, 0.98)
-        .setOrigin(0)
-        .setDepth(4100)
-        .setInteractive(),
-    );
-    add(
-      createResearchSurface(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 1400, 820, {
-        depth: 4101,
-        goldRail: true,
-      }),
-    );
-    const narrationHighlight = add(
-      this.add
-        .rectangle(GAME_WIDTH / 2, 282, 1320, 165, 0xf0c95a, 0.02)
-        .setStrokeStyle(4, Palette.gold, 0.88)
-        .setDepth(4101.5)
-        .setVisible(false),
-    );
-    add(
-      this.add
-        .text(GAME_WIDTH / 2, 175, i18n.t('report.foodLessonTitle'), {
-          fontFamily: 'sans-serif',
-          fontSize: '48px',
-          color: Palette.textLight,
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5)
-        .setDepth(4102),
-    );
-    add(
-      this.add
-        .text(GAME_WIDTH / 2, 250, i18n.t('report.foodLessonDefinition'), {
-          fontFamily: 'sans-serif',
-          fontSize: '26px',
-          color: '#d8f5f4',
-          align: 'center',
-          lineSpacing: 8,
-          wordWrap: { width: 1300, useAdvancedWrap: false },
-        })
-        .setOrigin(0.5)
-        .setDepth(4102),
-    );
-
-    add(
-      this.add
-        .text(GAME_WIDTH / 2, 315, i18n.t('report.foodLessonTask'), {
-          fontFamily: 'sans-serif',
-          fontSize: '23px',
-          color: '#f0c95a',
-          fontStyle: 'bold',
-          align: 'center',
-        })
-        .setOrigin(0.5)
-        .setDepth(4102),
-    );
-
-    const slotXs = [570, 960, 1350] as const;
-    slotXs.forEach((x, index) => {
-      add(
-        createResearchSurface(this, x, 455, 280, 150, {
-          depth: 4102,
-          fill: Palette.cardSoft,
-          border: Palette.accentSoft,
-          borderAlpha: 0.42,
-          radius: 18,
-          shadow: false,
-        }),
-      );
-      add(
-        this.add
-          .text(x, 455, `${index + 1}`, {
-            fontFamily: 'monospace',
-            fontSize: '42px',
-            color: '#527f8e',
-            fontStyle: 'bold',
-          })
-          .setOrigin(0.5)
-          .setDepth(4103),
-      );
-    });
-    [765, 1155].forEach((x) => {
-      add(
-        this.add
-          .text(x, 520, '→', {
-            fontFamily: 'sans-serif',
-            fontSize: '70px',
-            color: '#f0c95a',
-            fontStyle: 'bold',
-          })
-          .setOrigin(0.5)
-          .setY(455)
-          .setDepth(4103),
-      );
-    });
-
-    const feedback = add(
-      this.add
-        .text(GAME_WIDTH / 2, 785, i18n.t('report.foodLessonTapHint'), {
-          fontFamily: 'sans-serif',
-          fontSize: '22px',
-          color: Palette.textMuted,
-          align: 'center',
-          wordWrap: { width: 1050, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5)
-        .setDepth(4102),
-    );
-    let step = 0;
-    const foodChainProgress = (done: number): string =>
-      i18n.t('report.foodLessonProgress').replace('{done}', String(done)).replace('{total}', '3');
-    const button = new ResearchButton(this, GAME_WIDTH / 2, 875, 430, 70, foodChainProgress(0), {
-      tone: 'locked',
-      fontSize: 26,
-      depth: 4103,
-    });
-    add(button.root);
-    button.onPress(() => {
-      if (step < 3) {
-        feedback.setColor('#f2a679').setText(i18n.t('report.foodLessonStepHint'));
-        return;
-      }
-      this.destroyLessonOverlay();
-      this.setReportOverlayVisible(true);
-      this.sharpenVisibleText();
-    });
-
-    const cards = [
-      {
-        expected: 2,
-        label: i18n.t('report.foodWebLargerFish'),
-        color: 0x5a4a2c,
-        x: 570,
-        textureKey: this.getReportSpeciesTextureKey('reef-grouper'),
-      },
-      {
-        expected: 0,
-        label: i18n.t('report.foodWebBase'),
-        color: 0x1b6753,
-        x: 960,
-        textureKey: 'chapter1-seagrass-short',
-      },
-      {
-        expected: 1,
-        label: i18n.t('report.foodWebSmallFish'),
-        color: 0x15506a,
-        x: 1350,
-        textureKey: this.getReportSpeciesTextureKey('blue-damselfish'),
-      },
-    ] as const;
-    cards.forEach((card) => {
-      const cardRoot = add(this.add.container(card.x, 665).setDepth(4104).setSize(280, 138));
-      const homeX = card.x;
-      const homeY = 665;
-      const cardBack = createResearchSurface(this, 0, 0, 280, 138, {
-        fill: card.color,
-        border: 0x9cf7ef,
-        borderAlpha: 0.72,
-        radius: 18,
-        shadow: true,
-      });
-      const label = this.add
-        .text(0, 45, card.label, {
-          fontFamily: 'sans-serif',
-          fontSize: '23px',
-          color: '#ffffff',
-          fontStyle: 'bold',
-          align: 'center',
-          wordWrap: { width: 230, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5);
-      const children: Phaser.GameObjects.GameObject[] = [cardBack];
-      if (card.textureKey !== null && this.textures.exists(card.textureKey)) {
-        const source = this.textures.get(card.textureKey).getSourceImage();
-        const imageScale = Math.min(164 / source.width, 78 / source.height);
-        children.push(
-          this.add
-            .image(0, -28, card.textureKey)
-            .setDisplaySize(source.width * imageScale, source.height * imageScale),
-        );
-      }
-      children.push(label);
-      cardRoot.add(children).setInteractive({ useHandCursor: true });
-      this.input.setDraggable(cardRoot);
-      cardRoot.on(Phaser.Input.Events.GAMEOBJECT_DRAG_START, () => {
-        if (!cardRoot.input?.enabled) return;
-        cardRoot.setDepth(4120).setScale(1.04);
-        feedback.setColor(Palette.textMuted).setText(i18n.t('report.foodLessonDropHint'));
-      });
-      cardRoot.on(
-        Phaser.Input.Events.GAMEOBJECT_DRAG,
-        (_pointer: Phaser.Input.Pointer, dragX: number, dragY: number) => {
-          if (!cardRoot.input?.enabled) return;
-          cardRoot.setPosition(dragX, dragY);
-        },
-      );
-      cardRoot.on(Phaser.Input.Events.GAMEOBJECT_DRAG_END, () => {
-        if (!cardRoot.input?.enabled) return;
-        const expectedSlotX = slotXs[step] ?? -9999;
-        const isOverActiveSlot =
-          Math.abs(cardRoot.x - expectedSlotX) <= 150 && Math.abs(cardRoot.y - 455) <= 95;
-        if (card.expected !== step || !isOverActiveSlot) {
-          feedback.setColor('#f2a679').setText(i18n.t('report.foodLessonWrong'));
-          cardRoot.setDepth(4104).setScale(1);
-          this.tweens.add({
-            targets: cardRoot,
-            x: homeX,
-            y: homeY,
-            duration: 220,
-            ease: 'Back.easeOut',
-          });
-          return;
-        }
-        this.input.setDraggable(cardRoot, false);
-        cardRoot.disableInteractive();
-        cardRoot.setDepth(4104).setScale(1);
-        this.tweens.add({
-          targets: cardRoot,
-          x: slotXs[step],
-          y: 455,
-          duration: 260,
-          ease: 'Back.easeOut',
-        });
-        step += 1;
-        if (step < 3) {
-          feedback.setColor('#91e6a7').setText(i18n.t('report.foodLessonCorrectNext'));
-          button.setText(foodChainProgress(step));
-          return;
-        }
-        feedback.setColor('#91e6a7').setText(i18n.t('report.foodLessonWeb'));
-        button.setText(i18n.t('report.foodLessonStart')).setTone('primary');
-      });
-    });
-    const voiceButton = new ResearchButton(
-      this,
-      1510,
-      875,
-      310,
-      64,
-      i18n.t('report.aiVoiceReplay'),
-      { tone: 'secondary', fontSize: 20, depth: 4105 },
-    );
-    add(voiceButton.root);
-    const playFoodLessonNarration = (automatic = false): void => {
-      voiceButton.setText(i18n.t('report.aiVoicePlaying')).setEnabled(false);
-      const accepted = this.playNarrationCue('report-food-lesson', narrationHighlight, {
-        automatic,
-        hideHighlightWhenIdle: true,
-        onComplete: () => voiceButton.setText(i18n.t('report.aiVoiceReplay')).setEnabled(true),
-        onError: () => voiceButton.setText(i18n.t('report.aiVoiceRetry')).setEnabled(true),
-      });
-      if (!accepted) voiceButton.setText(i18n.t('report.aiVoiceReplay')).setEnabled(true);
-    };
-    voiceButton.onPress(() => playFoodLessonNarration(false));
-    this.lessonOverlayObjects = objects;
-    playFoodLessonNarration(true);
-    this.sharpenVisibleText();
   }
 
   private showChapter1Recap(): void {
@@ -2418,12 +2005,6 @@ export class DiveScene extends Phaser.Scene {
         choices: ['report.recap.q3a', 'report.recap.q3b'],
         correct: 0,
       },
-      {
-        question: 'report.recap.q4',
-        choices: ['report.recap.q4a', 'report.recap.q4b'],
-        correct: 0,
-        correctFeedback: 'report.recapFoodWebOutcome',
-      },
     ];
     let index = 0;
     let transitioning = false;
@@ -2440,12 +2021,7 @@ export class DiveScene extends Phaser.Scene {
       };
       const current = questions[index] ?? questions[0];
       if (current === undefined) return;
-      const questionCue = [
-        'report-recap-1',
-        'report-recap-2',
-        'report-recap-3',
-        'report-recap-4-v2',
-      ] as const;
+      const questionCue = ['report-recap-1', 'report-recap-2', 'report-recap-3'] as const;
       const activeQuestionCue = questionCue[index] ?? 'report-recap-1';
       add(
         this.add
@@ -2652,7 +2228,8 @@ export class DiveScene extends Phaser.Scene {
     render();
   }
 
-  private showDoQuestion(): void {
+  /** Legacy implementation retained only for old saved review links; no active flow calls it. */
+  showDoQuestion(): void {
     this.destroyLessonOverlay();
     this.setReportOverlayVisible(false);
     const objects: Phaser.GameObjects.GameObject[] = [];
@@ -2684,7 +2261,7 @@ export class DiveScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(3002),
     );
-    add(
+    const observeText = add(
       this.add
         .text(GAME_WIDTH / 2, 285, i18n.t('report.doQuestionObserve'), {
           fontFamily: 'sans-serif',
@@ -2752,14 +2329,7 @@ export class DiveScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(3004),
     );
-    const narrationHighlight = add(
-      this.add
-        .rectangle(GAME_WIDTH / 2, 695, 1180, 250, 0xf0c95a, 0.025)
-        .setStrokeStyle(4, Palette.gold, 0.82)
-        .setDepth(3003)
-        .setVisible(false),
-    );
-    add(
+    const questionText = add(
       this.add
         .text(
           GAME_WIDTH / 2,
@@ -2835,6 +2405,12 @@ export class DiveScene extends Phaser.Scene {
         if (!accepted) advance();
       });
     });
+    const narrationHighlight = createNarrationTextSequence(
+      this,
+      [[observeText], [questionText], ...answerButtons.map((button) => [button.label])],
+      { depth: 3001.5, paddingX: 14, paddingY: 8 },
+    );
+    narrationHighlight.targets.forEach((marker) => add(marker));
     const back = new ResearchButton(this, 470, 875, 260, 64, i18n.t('common.backStep'), {
       tone: 'secondary',
       fontSize: 22,
@@ -2884,28 +2460,29 @@ export class DiveScene extends Phaser.Scene {
 
   private showDoBridge(): void {
     this.destroyLessonOverlay();
+    this.setReportOverlayVisible(false);
     const dim = this.add
       .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x02060c, 0.99)
       .setOrigin(0)
       .setDepth(3000)
       .setInteractive();
-    const panel = createResearchSurface(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 1320, 760, {
+    const panel = createResearchSurface(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 1460, 860, {
       depth: 3001,
       goldRail: true,
     });
     const title = this.add
-      .text(GAME_WIDTH / 2, 220, i18n.t('report.doBridgeTitle'), {
+      .text(GAME_WIDTH / 2, 150, i18n.t('report.doBridgeTitle'), {
         fontFamily: 'sans-serif',
-        fontSize: '48px',
+        fontSize: '44px',
         color: Palette.textLight,
         fontStyle: 'bold',
       })
       .setOrigin(0.5)
       .setDepth(3002);
     const definition = this.add
-      .text(GAME_WIDTH / 2, 310, i18n.t('report.doBridgeDefinition'), {
+      .text(GAME_WIDTH / 2, 225, i18n.t('report.doBridgeDefinition'), {
         fontFamily: 'sans-serif',
-        fontSize: '28px',
+        fontSize: '27px',
         color: '#d8f5f4',
         align: 'center',
         lineSpacing: 8,
@@ -2914,13 +2491,14 @@ export class DiveScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(3002);
     const conceptCards: Phaser.GameObjects.GameObject[] = [];
+    const conceptTexts: Phaser.GameObjects.Text[] = [];
     const conceptData = [
       { x: 600, iconKey: 'report.doBridgeTankIcon', key: 'report.doBridgeTank', color: 0x15506a },
       { x: 960, iconKey: 'report.doBridgeWaterIcon', key: 'report.doBridgeWater', color: 0x1b6753 },
       { x: 1320, iconKey: 'report.doBridgeLowIcon', key: 'report.doBridgeLow', color: 0x6a4930 },
     ] as const;
     conceptData.forEach((concept) => {
-      const card = createResearchSurface(this, concept.x, 465, 310, 164, {
+      const card = createResearchSurface(this, concept.x, 380, 310, 150, {
         depth: 3001,
         fill: concept.color,
         border: Palette.accentSoft,
@@ -2929,7 +2507,7 @@ export class DiveScene extends Phaser.Scene {
         shadow: false,
       });
       const icon = this.add
-        .text(concept.x, 430, i18n.t(concept.iconKey), {
+        .text(concept.x, 345, i18n.t(concept.iconKey), {
           fontFamily: 'monospace',
           fontSize: '28px',
           color: '#ffffff',
@@ -2938,7 +2516,7 @@ export class DiveScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(3002);
       const label = this.add
-        .text(concept.x, 492, i18n.t(concept.key), {
+        .text(concept.x, 405, i18n.t(concept.key), {
           fontFamily: 'sans-serif',
           fontSize: '19px',
           color: '#e9fbff',
@@ -2950,11 +2528,26 @@ export class DiveScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(3002);
       conceptCards.push(card, icon, label);
+      conceptTexts.push(icon, label);
     });
-    const problem = this.add
-      .text(GAME_WIDTH / 2, 590, i18n.t('report.doBridgeProblem'), {
+    const consequence = this.add
+      .text(GAME_WIDTH / 2, 535, i18n.t('report.doBridgeConsequence'), {
         fontFamily: 'sans-serif',
-        fontSize: '25px',
+        fontSize: '24px',
+        color: '#fff0c2',
+        fontStyle: 'bold',
+        align: 'center',
+        lineSpacing: 7,
+        backgroundColor: '#3b2b1db8',
+        padding: { x: 24, y: 14 },
+        wordWrap: { width: 1200, useAdvancedWrap: true },
+      })
+      .setOrigin(0.5)
+      .setDepth(3002);
+    const problem = this.add
+      .text(GAME_WIDTH / 2, 660, i18n.t('report.doBridgeProblem'), {
+        fontFamily: 'sans-serif',
+        fontSize: '22px',
         color: '#ffd873',
         align: 'center',
         backgroundColor: '#3c351faa',
@@ -2964,9 +2557,9 @@ export class DiveScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(3002);
     const solution = this.add
-      .text(GAME_WIDTH / 2, 690, i18n.t('report.doBridgeSolution'), {
+      .text(GAME_WIDTH / 2, 750, i18n.t('report.doBridgeSolution'), {
         fontFamily: 'sans-serif',
-        fontSize: '26px',
+        fontSize: '24px',
         color: '#bfffee',
         align: 'center',
         backgroundColor: '#123c50aa',
@@ -2975,12 +2568,12 @@ export class DiveScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(3002);
-    const narrationHighlight = this.add
-      .rectangle(GAME_WIDTH / 2, 495, 1180, 500, 0xf0c95a, 0.015)
-      .setStrokeStyle(4, Palette.gold, 0.9)
-      .setDepth(3001.5)
-      .setVisible(false);
-    const button = new ResearchButton(this, 1280, 825, 360, 64, i18n.t('report.startRecap'), {
+    const narrationHighlight = createNarrationTextSequence(
+      this,
+      [[title, definition], conceptTexts, [consequence], [problem], [solution]],
+      { depth: 3001.5, paddingX: 8, paddingY: 4 },
+    );
+    const button = new ResearchButton(this, 1280, 900, 360, 64, i18n.t('report.startRecap'), {
       tone: 'primary',
       fontSize: 24,
       depth: 3003,
@@ -2989,7 +2582,7 @@ export class DiveScene extends Phaser.Scene {
     const voiceButton = new ResearchButton(
       this,
       860,
-      825,
+      900,
       300,
       64,
       i18n.t('report.doBridgeVoiceReplay'),
@@ -3013,21 +2606,26 @@ export class DiveScene extends Phaser.Scene {
       }
     };
     voiceButton.onPress(() => playRequiredNarration(false));
-    const back = new ResearchButton(this, 440, 825, 250, 64, i18n.t('common.backStep'), {
+    const back = new ResearchButton(this, 440, 900, 250, 64, i18n.t('common.backStep'), {
       tone: 'secondary',
       fontSize: 22,
       depth: 3003,
     });
-    back.onPress(() => this.showDoQuestion());
+    back.onPress(() => {
+      this.destroyLessonOverlay();
+      this.setReportOverlayVisible(true);
+      this.sharpenVisibleText();
+    });
     this.lessonOverlayObjects = [
       dim,
       panel,
       title,
       definition,
       ...conceptCards,
+      consequence,
       problem,
       solution,
-      narrationHighlight,
+      ...narrationHighlight.targets,
       button.root,
       voiceButton.root,
       back.root,
@@ -3040,8 +2638,20 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private enterChapter2(): void {
-    gameState.selectedChapter = 2;
-    this.scene.start(SceneKeys.Chapter2Lab);
+    this.destroyOverlay();
+    this.paused = true;
+    this.lessonOverlayObjects = [
+      createStoryHandoff(
+        this,
+        'handoff.monitoring',
+        'chapter-monitoring-bridge',
+        () => {
+          gameState.selectedChapter = 2;
+          this.scene.start(SceneKeys.Chapter2Lab);
+        },
+        true,
+      ),
+    ];
   }
 
   private getSpeciesLabel(speciesId: string): string {
@@ -4190,15 +3800,15 @@ export class DiveScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(2804);
     const shutterKeycap = this.createViewfinderKeycap(cx + 5, y, 'SPACE');
-    const shutterControl = this.add
-      .text(cx + 76, y, i18n.t('dive.viewfinderShutterControl'), {
-        fontFamily: 'sans-serif',
-        fontSize: '20px',
-        color: '#fff3a8',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0, 0.5)
-      .setDepth(2804);
+    const shutterControl = new ResearchButton(
+      this, cx + 200, y, 220, 64, i18n.t('dive.viewfinderShutterControl'),
+      { tone: 'primary', fontSize: 22, depth: 2804 },
+    );
+    shutterControl.onPress(() => {
+      if (this.viewfinderOpen && !this.paused && !this.reportOpen && !this.oxygen.isDepleted) {
+        this.captureViewfinder();
+      }
+    });
     const exitKeycap = this.createViewfinderKeycap(cx + 390, y, 'ESC');
     const exitControl = this.add
       .text(cx + 468, y, i18n.t('dive.viewfinderExitControl'), {
@@ -4209,7 +3819,7 @@ export class DiveScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5)
       .setDepth(2804);
-    return [...aimKeycaps, aimControl, shutterKeycap, shutterControl, exitKeycap, exitControl];
+    return [...aimKeycaps, aimControl, shutterKeycap, shutterControl.root, exitKeycap, exitControl];
   }
 
   private createViewfinderKeycap(x: number, y: number, label: string): Phaser.GameObjects.Text {
@@ -4293,6 +3903,10 @@ export class DiveScene extends Phaser.Scene {
     this.cameras.main.flash(140, 255, 255, 255);
     this.playShutterSound();
     const location = i18n.t(`dive.station${task.stationNumber}`);
+    const mergedSpeciesId = task.mergedSpeciesId;
+    if (mergedSpeciesId !== undefined) {
+      this.mapView.recordPhotographForSpecies(mergedSpeciesId);
+    }
     this.advanceFieldTask();
     const nextTask = getDiveFieldTask(this.fieldTaskIndex);
     const nextInstruction =
@@ -4304,7 +3918,11 @@ export class DiveScene extends Phaser.Scene {
                 : 'dive.viewfinderStationSavedNextSubject',
             )
             .replace('{species}', this.getSpeciesLabel(nextTask.speciesId))
-        : '';
+        : mergedSpeciesId === undefined
+          ? ''
+          : i18n
+              .t('dive.viewfinderStationSavedWithSubject')
+              .replace('{species}', this.getSpeciesLabel(mergedSpeciesId));
     this.showStatus(
       `${i18n.t(quality.captureKey)} ${i18n
         .t('dive.guidanceStationComplete')
@@ -4713,22 +4331,9 @@ export class DiveScene extends Phaser.Scene {
       .setDepth(depth);
   }
 
-  private pulseTextAction(button: Phaser.GameObjects.Text): void {
-    if (button.getData('cta-pulse') === true) return;
-    button.setData('cta-pulse', true);
-    this.tweens.add({
-      targets: button,
-      alpha: { from: 0.72, to: 1 },
-      duration: 620,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.InOut',
-    });
-  }
-
   private playNarrationCue(
     cue: NarrationCueId,
-    highlightTarget: Phaser.GameObjects.GameObject,
+    highlightTarget: Phaser.GameObjects.GameObject | NarrationHighlightSequence,
     options: {
       readonly automatic?: boolean;
       readonly automaticKey?: string;
@@ -4737,30 +4342,113 @@ export class DiveScene extends Phaser.Scene {
       readonly onError?: () => void;
     } = {},
   ): boolean {
-    const target = highlightTarget as Phaser.GameObjects.GameObject & {
-      setAlpha(value: number): Phaser.GameObjects.GameObject;
-      setVisible(value: boolean): Phaser.GameObjects.GameObject;
+    const isSequence = (
+      value: Phaser.GameObjects.GameObject | NarrationHighlightSequence,
+    ): value is NarrationHighlightSequence => 'setProgress' in value && 'targets' in value;
+    const legacyTarget = isSequence(highlightTarget) ? null : highlightTarget;
+    const target = legacyTarget as
+      | (Phaser.GameObjects.GameObject & {
+          setAlpha(value: number): Phaser.GameObjects.GameObject;
+          setVisible(value: boolean): Phaser.GameObjects.GameObject;
+        })
+      | null;
+    let activeSequence = isSequence(highlightTarget)
+      ? highlightTarget
+      : target === null
+        ? createNarrationHighlightSequence(this, [])
+        : createNarrationHighlightSequence(this, [target], [1]);
+    let transientSequence: NarrationHighlightSequence | null = null;
+    const createMarkerForLegacyFrame = (): void => {
+      if (!(legacyTarget instanceof Phaser.GameObjects.Rectangle)) return;
+      const frameBounds = legacyTarget.getBounds();
+      const textTargets: Phaser.GameObjects.Text[] = [];
+      let markerDepth = legacyTarget.depth + 1;
+      const collectTextTargets = (
+        object: Phaser.GameObjects.GameObject,
+        parentDepth = Number.NEGATIVE_INFINITY,
+        parentVisible = true,
+      ): void => {
+        const displayObject = object as Phaser.GameObjects.GameObject & {
+          depth?: number;
+          visible?: boolean;
+          list?: Phaser.GameObjects.GameObject[];
+        };
+        const effectiveDepth = Math.max(
+          parentDepth,
+          displayObject.depth ?? Number.NEGATIVE_INFINITY,
+        );
+        const effectivelyVisible = parentVisible && displayObject.visible !== false;
+        if (!effectivelyVisible || !object.active) return;
+
+        if (
+          object instanceof Phaser.GameObjects.Text &&
+          object.text.trim().length > 0 &&
+          effectiveDepth >= legacyTarget.depth &&
+          Phaser.Geom.Intersects.RectangleToRectangle(object.getBounds(), frameBounds)
+        ) {
+          textTargets.push(object);
+          markerDepth = Math.max(markerDepth, effectiveDepth + 1);
+        }
+
+        displayObject.list?.forEach((child) =>
+          collectTextTargets(child, effectiveDepth, effectivelyVisible),
+        );
+      };
+      this.children.list.forEach((object) => collectTextTargets(object));
+      const normalize = (value: string): string =>
+        value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+      const transcript = normalize(narrationService.getTranscript(cue));
+      const readingOrder = (
+        left: Phaser.GameObjects.Text,
+        right: Phaser.GameObjects.Text,
+      ): number => {
+        const yDifference = left.getBounds().centerY - right.getBounds().centerY;
+        return Math.abs(yDifference) > 10
+          ? yDifference
+          : left.getBounds().centerX - right.getBounds().centerX;
+      };
+      const narratedTargets = textTargets
+        .filter((textTarget) => {
+          const text = normalize(textTarget.text);
+          return text.length >= 3 && (transcript.includes(text) || text.includes(transcript));
+        })
+        .sort(readingOrder);
+      // The recording is often worded differently from the on-screen copy. The
+      // pen then still walks the framed copy line by line, instead of leaving
+      // one large flashing frame over the whole paragraph.
+      const orderedTargets =
+        narratedTargets.length > 0
+          ? narratedTargets
+          : textTargets
+              .filter((textTarget) => normalize(textTarget.text).length >= 3)
+              .sort(readingOrder);
+      if (orderedTargets.length === 0) return;
+      transientSequence?.destroy();
+      transientSequence = createNarrationTextSequence(
+        this,
+        orderedTargets.map((textTarget) => [textTarget]),
+        { depth: markerDepth, paddingX: 14, paddingY: 8 },
+      );
+      activeSequence = transientSequence;
     };
     const stopPulse = (): void => {
-      this.tweens.killTweensOf(target);
-      target.setAlpha(1);
-      if (options.hideHighlightWhenIdle === true) target.setVisible(false);
+      activeSequence.stop(transientSequence !== null || options.hideHighlightWhenIdle === true);
+      if (transientSequence !== null) {
+        transientSequence.destroy();
+        transientSequence = null;
+        if (isSequence(highlightTarget)) activeSequence = highlightTarget;
+        else if (target !== null) activeSequence = createNarrationHighlightSequence(this, [target]);
+      }
+      if (legacyTarget instanceof Phaser.GameObjects.Rectangle) target?.setVisible(false);
     };
     const accepted = narrationService.play(cue, {
       automatic: options.automatic,
       automaticKey: options.automaticKey,
       onStart: () => {
-        target.setVisible(true);
-        target.setAlpha(0.42);
-        this.tweens.add({
-          targets: target,
-          alpha: { from: 0.42, to: 1 },
-          duration: 560,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.InOut',
-        });
+        createMarkerForLegacyFrame();
+        activeSequence.start();
       },
+      onProgress: (progress) => activeSequence.setProgress(progress),
       onComplete: () => {
         stopPulse();
         options.onComplete?.();
@@ -4780,12 +4468,8 @@ export class DiveScene extends Phaser.Scene {
 
   private destroyOverlay(): void {
     this.destroyLessonOverlay();
-    this.foodWebPuzzle?.destroy();
-    this.foodWebPuzzle = null;
     for (const object of this.overlayObjects) object.destroy();
     this.overlayObjects = [];
-    this.foodWebNarrationHighlight = null;
-    this.foodWebNarrationButton = null;
   }
 
   private destroyLessonOverlay(): void {
@@ -4807,23 +4491,6 @@ export class DiveScene extends Phaser.Scene {
       };
       visibleObject.setVisible(visible).setActive(visible);
     }
-    this.foodWebPuzzle?.setVisible(visible);
-    this.foodWebNarrationHighlight?.setVisible(false);
-    if (visible) this.playFoodWebNarration(true);
-  }
-
-  private playFoodWebNarration(automatic: boolean): void {
-    const highlight = this.foodWebNarrationHighlight;
-    const button = this.foodWebNarrationButton;
-    if (highlight === null || button === null) return;
-    button.setText(i18n.t('report.aiVoicePlaying')).setEnabled(false);
-    const accepted = this.playNarrationCue('report-food-chain-v2', highlight, {
-      automatic,
-      hideHighlightWhenIdle: true,
-      onComplete: () => button.setText(i18n.t('report.aiVoiceReplay')).setEnabled(true),
-      onError: () => button.setText(i18n.t('report.aiVoiceRetry')).setEnabled(true),
-    });
-    if (!accepted) button.setText(i18n.t('report.aiVoiceReplay')).setEnabled(true);
   }
 
   private selectMission(): Mission | null {
@@ -4845,7 +4512,6 @@ export class DiveScene extends Phaser.Scene {
   private cleanup(): void {
     narrationService.stop();
     eventBus.off('oxygen:depleted', this.onDepleted);
-    eventBus.off('station:discovered', this.onStationDiscovered);
     eventBus.off('subject:discovered', this.onSubjectDiscovered);
     eventBus.off('subject:infoRequested', this.onSubjectInfoRequested);
     this.input.keyboard?.off('keydown-ESC', this.onEscape, this);

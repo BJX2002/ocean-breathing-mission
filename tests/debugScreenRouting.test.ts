@@ -9,20 +9,19 @@ describe('visual QA screen routing', () => {
       'briefing',
       'recap',
       'report',
-      'food-chain',
-      'fish-oxygen',
       'do',
       'viewfinder1',
       'viewfinder2',
-      'viewfinder3',
-      'subject-viewfinder3',
     ]) {
       expect(openingSource).toContain(`'${screen}'`);
     }
     expect(openingSource).toContain('this.scene.start(SceneKeys.Dive)');
     const diveSource = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
-    expect(diveSource).toContain('/^subject-viewfinder([123])$/');
-    expect(diveSource).toContain('this.openSubjectViewfinder(station.id, speciesId)');
+    expect(diveSource).toContain('/^viewfinder([12])$/');
+    expect(openingSource).not.toContain("'viewfinder3'");
+    expect(openingSource).not.toContain("'food-chain'");
+    expect(openingSource).toContain("requestedScreen === 'do-cause'");
+    expect(openingSource).not.toContain("'fish-oxygen'");
   });
 
   it('routes Chapter 2 debug screens directly from the menu', () => {
@@ -46,5 +45,13 @@ describe('visual QA screen routing', () => {
       expect(menuSource).toContain(`'${screen}'`);
     }
     expect(menuSource).toContain('this.scene.start(SceneKeys.Chapter2Lab);');
+  });
+
+  it('routes the isolated monitoring-method animation prototype', () => {
+    const menuSource = readFileSync(`${process.cwd()}/src/scenes/MenuScene.ts`, 'utf8');
+    const configSource = readFileSync(`${process.cwd()}/src/config/gameConfig.ts`, 'utf8');
+    expect(menuSource).toContain("requestedScreen === 'method-animation'");
+    expect(menuSource).toContain('this.scene.start(SceneKeys.MonitoringMethodPrototype);');
+    expect(configSource).toContain('MonitoringMethodPrototypeScene');
   });
 });

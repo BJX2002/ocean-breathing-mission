@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { createStoryHandoff } from '../ui/StoryHandoff';
 import { GAME_HEIGHT, GAME_WIDTH, Palette, SceneKeys } from '../config/constants';
 import { eventBus } from '../events/EventBus';
 import { CHAPTER2_ART_MANIFEST, CHAPTER2_SCIENTIST_FRAME_KEYS } from '../graphics/assetManifest';
@@ -26,6 +27,13 @@ import {
   type DeploymentRunSnapshot,
 } from '../simulation/DeploymentRules';
 import { createResearchSurface, ResearchButton } from '../ui/ResearchUi';
+import { createNarrationStatusBar } from '../ui/NarrationStatusBar';
+import {
+  collectNarrationTextTargets,
+  createNarrationHighlightSequence,
+  createNarrationTextSequence,
+  type NarrationHighlightSequence,
+} from '../ui/NarrationHighlight';
 
 type LabZoneId = 'evidence' | 'workbench' | 'console';
 
@@ -75,16 +83,20 @@ export class Chapter2LabScene extends Phaser.Scene {
   private deploymentToolRound = 0;
   private narrationInstance = 0;
   private budgetAlarmAudio: HTMLAudioElement | null = null;
+  private entryScreen: 'comparison' | 'summary' | null = null;
+  private readonly finalQuizPassed = new Set<number>();
 
   constructor() {
     super(SceneKeys.Chapter2Lab);
   }
 
-  init(): void {
+  init(data?: { entryScreen?: 'comparison' | 'summary' }): void {
     // Phaser reuses Scene instances. Clear every transient reference before a
     // replay from chapter select so stale modal/input state cannot freeze the
     // lab on re-entry.
     this.modalRoot = null;
+    this.finalQuizPassed.clear();
+    this.entryScreen = data?.entryScreen ?? null;
     this.targetX = null;
     this.pendingInteractionZoneId = null;
     this.highlightedZoneId = null;
@@ -120,6 +132,9 @@ export class Chapter2LabScene extends Phaser.Scene {
       'lab-compare-manual',
       'lab-compare-fixed',
       'lab-compare-sensor',
+      'lab-demo-vessel',
+      'lab-demo-fixed',
+      'lab-demo-sensor',
       'lab-deployment-guide',
       'lab-deployment-result-review',
       'lab-deployment-result-failed',
@@ -155,14 +170,15 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.createScientist();
     this.createControls();
     this.refreshZoneStates();
+    createNarrationStatusBar(this);
     this.showLabIntro();
     this.sharpenVisibleText();
-    if (gameState.debugMode) this.applyDebugScreenRequest();
+    if (gameState.debugMode || this.entryScreen !== null) this.applyDebugScreenRequest();
   }
 
   /** Opt-in review routes used to inspect canvas-only teaching screens. */
   private applyDebugScreenRequest(): void {
-    const requested = new URLSearchParams(window.location.search).get('screen');
+    const requested = this.entryScreen ?? new URLSearchParams(window.location.search).get('screen');
     if (requested === null) return;
     this.time.delayedCall(120, () => {
       if (requested === 'lab-intro') return;
@@ -954,6 +970,10 @@ export class Chapter2LabScene extends Phaser.Scene {
         this.closeModal();
         this.refreshZoneStates();
         this.targetX = 960;
+        this.modalRoot = createStoryHandoff(this, 'handoff.product', 'lab-product-handoff', () => {
+          this.modalRoot = null;
+          this.showExperimentModal();
+        });
       },
     );
     this.addModalButton(root, 380, 956, 260, i18n.t('common.backStep'), false, () => {
@@ -962,7 +982,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.addModalNarration(
       root,
       'lab-evidence-guide',
-      { x: 960, y: 600, width: 1540, height: 600 },
+      { x: 960, y: 520, width: 1540, height: 680 },
       880,
       956,
       320,
@@ -1028,7 +1048,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.addModalNarration(
       root,
       'lab-intro-guide',
-      { x: 960, y: 565, width: 1260, height: 410 },
+      { x: 960, y: 488, width: 1260, height: 625 },
       850,
       836,
       300,
@@ -1447,7 +1467,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     });
 
     const advantagesHeading = this.add
-      .text(1290, 645, i18n.t('lab.unlockAdvantagesHeading'), {
+      .text(1290, 625, i18n.t('lab.unlockAdvantagesHeading'), {
         fontFamily: 'monospace',
         fontSize: '23px',
         color: Palette.accentText,
@@ -1455,13 +1475,15 @@ export class Chapter2LabScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     const advantages = [
-      [1030, 'lab.unlockAdvantageLongTerm'],
-      [1290, 'lab.unlockAdvantageMultiPoint'],
-      [1550, 'lab.unlockAdvantageReplaceable'],
+      [1130, 700, 'lab.unlockAdvantageLongTerm'],
+      [1450, 700, 'lab.unlockAdvantageMultiPoint'],
+      [1130, 810, 'lab.unlockAdvantageUv'],
+      [1450, 810, 'lab.unlockAdvantageReplaceable'],
     ] as const;
     const advantageObjects: Phaser.GameObjects.GameObject[] = [];
-    advantages.forEach(([x, key]) => {
-      const pill = createResearchSurface(this, x, 750, 230, 112, {
+    const advantageTexts: Phaser.GameObjects.Text[] = [];
+    advantages.forEach(([x, y, key]) => {
+      const pill = createResearchSurface(this, x, y, 280, 92, {
         fill: 0x103f43,
         border: 0x79dfa6,
         borderAlpha: 0.72,
@@ -1469,7 +1491,7 @@ export class Chapter2LabScene extends Phaser.Scene {
         shadow: false,
       });
       const mark = this.add
-        .text(x, 717, '✓', {
+        .text(x - 108, y, '✓', {
           fontFamily: 'sans-serif',
           fontSize: '22px',
           color: '#9af0b0',
@@ -1477,17 +1499,18 @@ export class Chapter2LabScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const advantage = this.add
-        .text(x, 765, i18n.t(key), {
+        .text(x + 12, y, i18n.t(key), {
           fontFamily: 'sans-serif',
           fontSize: '20px',
           color: '#e7fff0',
           fontStyle: 'bold',
           align: 'center',
           lineSpacing: 3,
-          wordWrap: { width: 204, useAdvancedWrap: true },
+          wordWrap: { width: 224, useAdvancedWrap: true },
         })
         .setOrigin(0.5);
       advantageObjects.push(pill, mark, advantage);
+      advantageTexts.push(advantage);
     });
 
     root.add([
@@ -1512,14 +1535,22 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.addModalNarration(
       root,
       'lab-sensor-unlock-guide',
-      { x: 1290, y: 580, width: 750, height: 470 },
+      { x: 960, y: 500, width: 1540, height: 650 },
       1510,
       920,
       280,
+      [
+        ...collectNarrationTextTargets(root, { x: 960, y: 250, width: 1500, height: 170 }),
+        ...advantageTexts,
+      ],
     );
   }
 
   private showConsoleModal(): void {
+    if (this.consoleVisited) {
+      this.showLearningSummary();
+      return;
+    }
     if (!this.monitoringComparisonComplete) {
       this.showMonitoringComparisonModal();
       return;
@@ -1533,7 +1564,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       i18n.t('lab.compareTitle'),
       i18n.t('lab.compareBody'),
       1660,
-      800,
+      940,
     );
     const sensors = gameState.getData().sensors;
     const vessel = sensors.find((sensor) => sensor.id === 'vessel-sampling');
@@ -1549,6 +1580,8 @@ export class Chapter2LabScene extends Phaser.Scene {
         sensor: vessel,
         x: 470,
         color: Palette.gold,
+        imageKey: 'chapter2-method-boat-sampling',
+        hero: false,
         typeKey: 'lab.deviceSingle',
         bodyKey: 'lab.compareManualMethodBody',
         narrationKey: 'lab.compareManualNarration',
@@ -1558,6 +1591,8 @@ export class Chapter2LabScene extends Phaser.Scene {
         sensor: fixedProbe,
         x: 960,
         color: 0x65cbea,
+        imageKey: 'chapter2-method-traditional-fixed-probe',
+        hero: false,
         typeKey: 'lab.deviceContinuous',
         bodyKey: 'lab.compareFixedMethodBody',
         narrationKey: 'lab.compareFixedNarration',
@@ -1567,6 +1602,8 @@ export class Chapter2LabScene extends Phaser.Scene {
         sensor: sensingFilm,
         x: 1450,
         color: Palette.accent,
+        imageKey: 'chapter2-do-sensor-product',
+        hero: true,
         typeKey: 'lab.deviceContinuous',
         bodyKey: 'lab.compareSensorMethodBody',
         narrationKey: 'lab.compareSensorNarration',
@@ -1575,22 +1612,26 @@ export class Chapter2LabScene extends Phaser.Scene {
     ] as const;
 
     const methodViews: Phaser.GameObjects.Container[] = [];
+    const methodSequences: NarrationHighlightSequence[] = [];
 
     methodDefinitions.forEach((method) => {
-      const surface = createResearchSurface(this, method.x, 590, 420, 360, {
-        fill: Palette.cardSoft,
+      const surface = createResearchSurface(this, method.x, 590, 440, 500, {
+        fill: method.hero ? 0x12464a : Palette.cardSoft,
         border: method.color,
-        borderAlpha: 0.56,
+        borderAlpha: method.hero ? 0.96 : 0.62,
         radius: 24,
-        shadow: false,
+        shadow: method.hero,
       });
-      const halo = this.add.circle(method.x, 490, 62, method.color, 0.12);
-      const glyph = this.add.graphics().setPosition(method.x, 490);
-      if (method.sensor !== undefined) {
-        this.drawDeviceGlyph(glyph, method.sensor, 1.35, method.color);
-      }
+      const photoSurface = this.add
+        .rectangle(method.x, 476, 398, 188, method.hero ? Palette.paper : 0x020a0f, 1)
+        .setStrokeStyle(method.hero ? 4 : 2, method.color, method.hero ? 1 : 0.72);
+      const source = this.textures.get(method.imageKey).getSourceImage();
+      const photoScale = Math.min(382 / source.width, 190 / source.height);
+      const photo = this.add
+        .image(method.x, 476, method.imageKey)
+        .setDisplaySize(source.width * photoScale, source.height * photoScale);
       const type = this.add
-        .text(method.x, 435, i18n.t(method.typeKey), {
+        .text(method.x, 362, i18n.t(method.typeKey), {
           fontFamily: 'monospace',
           fontSize: '19px',
           color: Phaser.Display.Color.IntegerToColor(method.color).rgba,
@@ -1599,7 +1640,7 @@ export class Chapter2LabScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const title = this.add
-        .text(method.x, 580, sensorName(method.sensor), {
+        .text(method.x, 598, sensorName(method.sensor), {
           fontFamily: 'sans-serif',
           fontSize: '26px',
           color: Palette.textLight,
@@ -1609,18 +1650,18 @@ export class Chapter2LabScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const body = this.add
-        .text(method.x, 625, i18n.t(method.bodyKey), {
+        .text(method.x, 642, i18n.t(method.bodyKey), {
           fontFamily: 'sans-serif',
           fontSize: i18n.getLocale() === 'en' ? '19px' : '21px',
           color: '#d4edf1',
           fontStyle: 'bold',
           align: 'center',
           lineSpacing: 7,
-          wordWrap: { width: 370, useAdvancedWrap: true },
+          wordWrap: { width: 390, useAdvancedWrap: true },
         })
         .setOrigin(0.5, 0);
       const tag = this.add
-        .text(method.x, 750, i18n.t(method.tagKey), {
+        .text(method.x, 812, i18n.t(method.tagKey), {
           fontFamily: 'monospace',
           fontSize: '20px',
           color: Phaser.Display.Color.IntegerToColor(method.color).rgba,
@@ -1629,13 +1670,31 @@ export class Chapter2LabScene extends Phaser.Scene {
           padding: { x: 14, y: 8 },
         })
         .setOrigin(0.5);
-      const methodView = this.add.container(0, 0, [surface, halo, glyph, type, title, body, tag]);
+      const methodView = this.add.container(0, 0, [
+        surface,
+        photoSurface,
+        photo,
+        type,
+        title,
+        body,
+        tag,
+      ]);
+      // One marker per rendered line keeps the pen on the sentence being spoken
+      // instead of lighting the whole card at once.
+      const methodSequence = createNarrationTextSequence(this, [[type], [title], [body], [tag]], {
+        paddingX: 12,
+        paddingY: 7,
+      });
+      methodSequence.targets.forEach((marker, order) =>
+        methodView.addAt(marker, Math.min(1 + order, methodView.list.length)),
+      );
       root.add(methodView);
       methodViews.push(methodView);
+      methodSequences.push(methodSequence);
     });
 
     const narrationStatus = this.add
-      .text(960, 810, i18n.t('lab.compareNarrationLead'), {
+      .text(960, 870, i18n.t('lab.compareNarrationLead'), {
         fontFamily: 'sans-serif',
         fontSize: '24px',
         color: '#fff3a8',
@@ -1644,19 +1703,15 @@ export class Chapter2LabScene extends Phaser.Scene {
         wordWrap: { width: 900, useAdvancedWrap: true },
       })
       .setOrigin(0.5);
-    const narrationHighlight = this.add
-      .rectangle(470, 590, 438, 378, 0xf0c95a, 0.025)
-      .setStrokeStyle(4, Palette.gold, 0.95)
-      .setVisible(false);
-    root.add([narrationStatus, narrationHighlight]);
+    root.add(narrationStatus);
 
-    this.addModalButton(root, 470, 875, 260, i18n.t('common.backStep'), false, () =>
+    this.addModalButton(root, 470, 950, 260, i18n.t('common.backStep'), false, () =>
       this.closeModal(),
     );
     const startButton = this.addModalButton(
       root,
       1270,
-      875,
+      950,
       420,
       i18n.t('lab.compareStartNetwork'),
       true,
@@ -1666,7 +1721,7 @@ export class Chapter2LabScene extends Phaser.Scene {
         this.deploymentPlacements.clear();
         this.deploymentRunSnapshot = null;
         this.deploymentRunComplete = false;
-        this.showDeploymentModal();
+        this.scene.start(SceneKeys.MonitoringMethodPrototype, { inStory: true });
       },
     ).setVisible(false);
 
@@ -1675,23 +1730,30 @@ export class Chapter2LabScene extends Phaser.Scene {
       'lab-compare-fixed',
       'lab-compare-sensor',
     ];
+    let comparisonFinished = false;
+    const completeComparison = (): void => {
+      if (comparisonFinished || this.modalRoot !== root) return;
+      comparisonFinished = true;
+      methodViews.forEach((view) => view.setAlpha(1));
+      methodSequences.forEach((sequence) => sequence.stop(true));
+      narrationStatus.setText(i18n.t('lab.compareNarrationDone')).setColor('#91e6a7');
+      startButton.setVisible(true);
+    };
     const runNarration = (index: number): void => {
-      if (this.modalRoot !== root) return;
+      if (this.modalRoot !== root || comparisonFinished) return;
       if (index >= methodDefinitions.length) {
-        methodViews.forEach((view) => view.setAlpha(1));
-        narrationHighlight.setVisible(false);
-        narrationStatus.setText(i18n.t('lab.compareNarrationDone')).setColor('#91e6a7');
-        startButton.setVisible(true);
+        completeComparison();
         return;
       }
 
       methodViews.forEach((view, viewIndex) => {
-        view.setAlpha(viewIndex === index ? 1 : 0.42);
+        view.setAlpha(viewIndex === index ? 1 : 0.26);
       });
-      narrationHighlight
-        .setPosition(methodDefinitions[index]?.x ?? 470, 590)
-        .setVisible(false)
-        .setAlpha(1);
+      const narrationHighlight = methodSequences[index];
+      if (narrationHighlight === undefined) {
+        runNarration(index + 1);
+        return;
+      }
       narrationStatus
         .setText(i18n.t(methodDefinitions[index]?.narrationKey ?? 'lab.compareManualNarration'))
         .setColor('#fff3a8');
@@ -1700,8 +1762,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       const finish = (): void => {
         if (finished) return;
         finished = true;
-        this.tweens.killTweensOf(narrationHighlight);
-        narrationHighlight.setVisible(false).setAlpha(1);
+        narrationHighlight.stop(true);
         runNarration(index + 1);
       };
       const cue = narrationCues[index];
@@ -1713,20 +1774,14 @@ export class Chapter2LabScene extends Phaser.Scene {
         automatic: true,
         automaticKey: `lab-comparison-${index}`,
         onStart: () => {
-          narrationHighlight.setVisible(true).setAlpha(0.32);
-          this.tweens.add({
-            targets: narrationHighlight,
-            alpha: { from: 0.32, to: 1 },
-            duration: 520,
-            yoyo: true,
-            repeat: -1,
-          });
+          narrationHighlight.start();
         },
+        onProgress: (progress) => narrationHighlight.setProgress(progress),
         onComplete: finish,
         onError: finish,
+        onSkip: completeComparison,
         onStop: () => {
-          this.tweens.killTweensOf(narrationHighlight);
-          narrationHighlight.setVisible(false).setAlpha(1);
+          narrationHighlight.stop(true);
         },
       });
       if (!accepted) finish();
@@ -1734,12 +1789,15 @@ export class Chapter2LabScene extends Phaser.Scene {
     const narrationStart = this.time.delayedCall(320, () => runNarration(0));
     root.once('destroy', () => {
       narrationStart.remove(false);
-      this.tweens.killTweensOf(narrationHighlight);
+      methodSequences.forEach((sequence) => sequence.stop(true));
       narrationService.stop();
     });
   }
 
   private showDeploymentModal(): void {
+    this.showDeploymentStoryModal();
+    return;
+
     const root = this.createModal(
       i18n.t('lab.consoleEyebrow'),
       i18n.t('lab.consoleTitle'),
@@ -1905,11 +1963,13 @@ export class Chapter2LabScene extends Phaser.Scene {
     root.add([goalsSurface, goalsTitle, ...goalRows.map(({ row }) => row)]);
 
     const equipmentGuide = this.add
-      .rectangle(318, 318, 292, 58, 0x3fd0c9, 0.025)
-      .setStrokeStyle(4, Palette.accent, 0.95);
+      .rectangle(318, 318, 292, 58, 0xf0c95a, 0.025)
+      .setStrokeStyle(4, Palette.gold, 0.95)
+      .setVisible(false);
     const goalGuide = this.add
       .rectangle(450, 816, 598, 142, 0xf0c95a, 0.025)
-      .setStrokeStyle(4, Palette.gold, 0.95);
+      .setStrokeStyle(4, Palette.gold, 0.95)
+      .setVisible(false);
     const stepTwoGuide = this.add
       .rectangle(965, 328, 400, 58, 0x3fd0c9, 0.025)
       .setStrokeStyle(4, Palette.accent, 0.95)
@@ -1922,7 +1982,7 @@ export class Chapter2LabScene extends Phaser.Scene {
         targets: target,
         alpha: { from: 0.28, to: 1 },
         scale: { from: 0.985, to: 1.025 },
-        duration: 520,
+        duration: 1040,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.InOut',
@@ -1932,21 +1992,30 @@ export class Chapter2LabScene extends Phaser.Scene {
       this.tweens.killTweensOf(target);
       target.setVisible(false).setScale(1).setAlpha(1);
     };
+    let introTextMarker: ReturnType<typeof createNarrationTextSequence> | null = null;
     const stopIntroGuides = (): void => {
       stopGuide(goalGuide);
       stopGuide(equipmentGuide);
+      introTextMarker?.stop(true);
       equipmentTitle.setAlpha(1);
       goalsTitle.setAlpha(1);
     };
     const narrationStart = this.time.delayedCall(320, () => {
+      introTextMarker = createNarrationTextSequence(
+        this,
+        [[equipmentTitle], [goalsTitle], ...goalRows.map(({ row }) => [row])],
+        { paddingX: 12, paddingY: 6 },
+      );
+      introTextMarker.targets.forEach((marker, index) => {
+        root.addAt(marker, Math.min(2 + index, root.list.length));
+      });
       const accepted = narrationService.play('lab-deployment-guide', {
         automatic: true,
         automaticKey: 'lab-deployment-guide-screen',
         onStart: () => {
-          // Keep the words steady; only the two surrounding coachmark frames pulse.
-          pulseGuide(goalGuide);
-          pulseGuide(equipmentGuide);
+          introTextMarker?.start();
         },
+        onProgress: (progress) => introTextMarker?.setProgress(progress),
         onComplete: stopIntroGuides,
         onError: stopIntroGuides,
         onStop: stopIntroGuides,
@@ -2517,6 +2586,412 @@ export class Chapter2LabScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * A compact 24-hour story replaces the former nine-cell budget puzzle.
+   * Each method now demonstrates what it actually records, then hands the
+   * learner to the same evidence summary and final questions.
+   */
+  private showDeploymentStoryModal(): void {
+    narrationService.stop();
+    const root = this.createModal(
+      i18n.t('lab.demoEyebrow'),
+      i18n.t('lab.demoTitle'),
+      i18n.t('lab.demoBody'),
+      1740,
+      960,
+    );
+    const methods = [
+      {
+        image: 'chapter2-method-boat-sampling',
+        title: 'lab.demoVesselTitle',
+        body: 'lab.demoVesselBody',
+        tag: 'lab.demoVesselTag',
+        cue: 'lab-demo-vessel' as NarrationCueId,
+        color: Palette.gold,
+      },
+      {
+        image: 'chapter2-method-traditional-fixed-probe',
+        title: 'lab.demoFixedTitle',
+        body: 'lab.demoFixedBody',
+        tag: 'lab.demoFixedTag',
+        cue: 'lab-demo-fixed' as NarrationCueId,
+        color: 0x65cbea,
+      },
+      {
+        image: 'chapter2-do-sensor-product',
+        title: 'lab.demoSensorTitle',
+        body: 'lab.demoSensorBody',
+        tag: 'lab.demoSensorTag',
+        cue: 'lab-demo-sensor' as NarrationCueId,
+        color: Palette.success,
+      },
+    ] as const;
+
+    const cardViews: Phaser.GameObjects.Container[] = [];
+    methods.forEach((method, index) => {
+      const x = 510 + index * 450;
+      const panel = createResearchSurface(this, x, 365, 400, 120, {
+        fill: Palette.cardSoft,
+        border: method.color,
+        borderAlpha: 0.62,
+        radius: 20,
+        shadow: false,
+      });
+      const source = this.textures.get(method.image).getSourceImage();
+      const scale = Math.min(126 / source.width, 96 / source.height);
+      const imagePlate = this.add
+        .rectangle(x - 122, 365, 136, 96, Palette.paper, 0.96)
+        .setStrokeStyle(2, method.color, 0.62);
+      const image = this.add
+        .image(x - 122, 365, method.image)
+        .setDisplaySize(source.width * scale * 0.82, source.height * scale * 0.82);
+      const number = this.add
+        .text(x + 160, 316, `0${index + 1}`, {
+          fontFamily: 'monospace',
+          fontSize: '17px',
+          color: Phaser.Display.Color.IntegerToColor(method.color).rgba,
+          fontStyle: 'bold',
+        })
+        .setOrigin(1, 0);
+      const title = this.add
+        .text(x - 38, 365, i18n.t(method.title), {
+          fontFamily: 'sans-serif',
+          fontSize: i18n.getLocale() === 'en' ? '20px' : '23px',
+          color: Palette.textLight,
+          fontStyle: 'bold',
+          wordWrap: { width: 235, useAdvancedWrap: true },
+        })
+        .setOrigin(0, 0.5);
+      const select = this.add
+        .rectangle(x, 365, 400, 120, 0xffffff, 0.001)
+        .setInteractive({ useHandCursor: true });
+      const view = this.add.container(0, 0, [panel, imagePlate, image, number, title, select]);
+      root.add(view);
+      cardViews.push(view);
+      select.on(Phaser.Input.Events.POINTER_UP, () => renderMethod(index, true));
+    });
+
+    const stageSurface = createResearchSurface(this, 960, 675, 1520, 420, {
+      fill: 0x082c3b,
+      border: Palette.accent,
+      borderAlpha: 0.5,
+      radius: 24,
+      shadow: false,
+    });
+    const waterLine = this.add.rectangle(960, 535, 1450, 4, 0x78ddd8, 0.68);
+    const seabed = this.add.ellipse(960, 830, 1510, 120, 0x324f48, 0.94);
+    const clock = this.add
+      .text(1520, 517, '00:00  /  24:00', {
+        fontFamily: 'monospace',
+        fontSize: '22px',
+        color: '#f5dc83',
+        fontStyle: 'bold',
+        backgroundColor: '#061923cc',
+        padding: { x: 14, y: 7 },
+      })
+      .setOrigin(0.5);
+    const animationLayer = this.add.container(0, 0);
+    const methodTitle = this.add
+      .text(280, 512, '', {
+        fontFamily: 'sans-serif',
+        fontSize: '27px',
+        color: Palette.textLight,
+        fontStyle: 'bold',
+      })
+      .setOrigin(0, 0.5);
+    const methodBody = this.add
+      .text(280, 865, '', {
+        fontFamily: 'sans-serif',
+        fontSize: i18n.getLocale() === 'en' ? '19px' : '22px',
+        color: '#d8eef2',
+        fontStyle: 'bold',
+        align: 'center',
+        lineSpacing: 5,
+        wordWrap: { width: 1120, useAdvancedWrap: true },
+      })
+      .setOrigin(0, 0.5);
+    const methodTag = this.add
+      .text(1640, 865, '', {
+        fontFamily: 'monospace',
+        fontSize: '18px',
+        color: '#9af0b0',
+        fontStyle: 'bold',
+        align: 'right',
+        wordWrap: { width: 360, useAdvancedWrap: true },
+      })
+      .setOrigin(1, 0.5);
+    root.add([
+      stageSurface,
+      waterLine,
+      seabed,
+      animationLayer,
+      clock,
+      methodTitle,
+      methodBody,
+      methodTag,
+    ]);
+
+    this.addModalButton(root, 300, 965, 270, i18n.t('common.backStep'), false, () =>
+      this.showMonitoringComparisonModal(),
+    );
+    const action = new ResearchButton(this, 1420, 965, 430, 68, i18n.t('lab.demoRun'), {
+      tone: 'primary',
+      fontSize: 23,
+    });
+    root.add(action.root);
+
+    let activeIndex = 0;
+    let runComplete = false;
+    let running = false;
+    let clockTween: Phaser.Tweens.Tween | null = null;
+    let narrationSequence: NarrationHighlightSequence | null = null;
+    let scheduled: Phaser.Time.TimerEvent[] = [];
+
+    const clearAnimation = (): void => {
+      clockTween?.stop();
+      clockTween = null;
+      scheduled.forEach((timer) => timer.remove(false));
+      scheduled = [];
+      animationLayer.removeAll(true);
+      narrationSequence?.destroy();
+      narrationSequence = null;
+      narrationService.stop();
+      clock.setText('00:00  /  24:00');
+    };
+    const later = (delay: number, callback: () => void): void => {
+      scheduled.push(
+        this.time.delayedCall(delay, () => {
+          if (this.modalRoot === root) callback();
+        }),
+      );
+    };
+    const addNote = (x: number, y: number, text: string, color = '#d8eef2') => {
+      const note = this.add
+        .text(x, y, text, {
+          fontFamily: 'sans-serif',
+          fontSize: '20px',
+          color,
+          fontStyle: 'bold',
+          align: 'center',
+          backgroundColor: '#061923d8',
+          padding: { x: 14, y: 7 },
+        })
+        .setOrigin(0.5);
+      animationLayer.add(note);
+      return note;
+    };
+    const startClock = (onComplete: () => void): void => {
+      clockTween = this.tweens.addCounter({
+        from: 0,
+        to: 24,
+        duration: 5200,
+        ease: 'Linear',
+        onUpdate: (tween) => {
+          const hour = Math.floor(tween.getValue() ?? 0);
+          clock.setText(`${String(hour).padStart(2, '0')}:00  /  24:00`);
+        },
+        onComplete,
+      });
+    };
+    const finishRun = (): void => {
+      running = false;
+      runComplete = true;
+      clock.setText('24:00  /  24:00');
+      action
+        .setText(
+          activeIndex < methods.length - 1 ? i18n.t('lab.demoNext') : i18n.t('lab.demoSummary'),
+        )
+        .setEnabled(true);
+      if (activeIndex === methods.length - 1) {
+        later(1350, () => {
+          if (!runComplete || activeIndex !== methods.length - 1) return;
+          this.consoleVisited = true;
+          this.refreshZoneStates();
+          this.showLearningSummary();
+        });
+      }
+    };
+
+    const animateVessel = (): void => {
+      const vessel = this.add
+        .image(470, 545, 'chapter2-method-boat-sampling')
+        .setDisplaySize(360, 210);
+      const samplerLine = this.add.rectangle(680, 625, 4, 210, 0xe0edf0, 0.9).setScale(1, 0.03);
+      const sampler = this.add.circle(680, 722, 18, Palette.gold, 1).setAlpha(0);
+      const reading = addNote(820, 685, i18n.t('lab.demoVesselReading'), '#ffe28a').setAlpha(0);
+      const gap = addNote(1335, 685, i18n.t('lab.demoVesselGap'), '#ffbd91').setAlpha(0);
+      animationLayer.add([vessel, samplerLine, sampler]);
+      this.tweens.add({ targets: vessel, x: 680, duration: 950, ease: 'Sine.Out' });
+      later(900, () => {
+        this.tweens.add({ targets: samplerLine, scaleY: 1, duration: 650, ease: 'Sine.Out' });
+        sampler.setAlpha(1);
+      });
+      later(1600, () => {
+        reading.setAlpha(1);
+        this.tweens.add({ targets: sampler, scale: 2.2, alpha: 0.18, duration: 800 });
+      });
+      later(2600, () => {
+        sampler.setAlpha(0);
+        samplerLine.setAlpha(0);
+        this.tweens.add({ targets: vessel, x: 1640, duration: 1700, ease: 'Sine.In' });
+      });
+      later(3500, () => gap.setAlpha(1));
+      startClock(finishRun);
+    };
+    const animateFixed = (): void => {
+      const probe = this.add
+        .image(570, 660, 'chapter2-method-traditional-fixed-probe')
+        .setDisplaySize(300, 200);
+      const signal = this.add.graphics();
+      signal.lineStyle(4, 0x65cbea, 0.86);
+      signal.lineBetween(760, 610, 1410, 610);
+      const pulse = this.add.circle(775, 610, 18, 0x65cbea, 0.18).setStrokeStyle(3, 0x65cbea, 0.9);
+      const continuous = addNote(1080, 555, i18n.t('lab.demoFixedContinuous'), '#aeeeff');
+      const fouling = addNote(900, 760, i18n.t('lab.demoFixedFouling'), '#cbe989').setAlpha(0);
+      const gap = addNote(1370, 700, i18n.t('lab.demoFixedSignalGap'), '#ffbd91').setAlpha(0);
+      animationLayer.add([probe, signal, pulse]);
+      this.tweens.add({ targets: pulse, x: 1400, duration: 1400, repeat: 2, alpha: 0.3 });
+      for (let index = 0; index < 9; index += 1) {
+        const growth = this.add
+          .circle(
+            630 + (index % 3) * 24,
+            665 + Math.floor(index / 3) * 20,
+            7 + index,
+            0x7aa35b,
+            0.82,
+          )
+          .setAlpha(0);
+        animationLayer.add(growth);
+        later(1500 + index * 210, () => growth.setAlpha(0.82));
+      }
+      later(2100, () => fouling.setAlpha(1));
+      later(3800, () => {
+        continuous.setAlpha(0.45);
+        signal.clear().lineStyle(4, 0xf0c95a, 0.62).lineBetween(760, 610, 1120, 610);
+        gap.setAlpha(1);
+      });
+      startClock(finishRun);
+    };
+    const animateSensor = (): void => {
+      const productPlate = this.add
+        .rectangle(500, 650, 360, 230, Palette.paper, 0.98)
+        .setStrokeStyle(3, Palette.success, 0.72);
+      const product = this.add
+        .image(500, 650, 'chapter2-do-sensor-product')
+        .setDisplaySize(320, 210);
+      const uv = this.add.circle(610, 700, 34, 0x9f72ff, 0.12).setStrokeStyle(4, 0xb895ff, 0.9);
+      addNote(500, 790, i18n.t('lab.demoSensorUv'), '#d8c5ff');
+      const film = addNote(760, 700, i18n.t('lab.demoSensorFilm'), '#baf7ca');
+      const nodePositions = [
+        [980, 560],
+        [1190, 650],
+        [1410, 740],
+      ] as const;
+      const connectors = this.add.graphics().lineStyle(3, 0x91e6a7, 0.7);
+      connectors.lineBetween(690, 660, 980, 560);
+      connectors.lineBetween(690, 660, 1190, 650);
+      connectors.lineBetween(690, 660, 1410, 740);
+      animationLayer.add([productPlate, product, connectors, uv]);
+      nodePositions.forEach(([x, y], index) => {
+        const node = this.add.circle(x, y, 24, 0x164840, 1).setStrokeStyle(4, 0x91e6a7, 0.95);
+        const label = this.add
+          .text(x, y, `${index + 1}`, {
+            fontFamily: 'monospace',
+            fontSize: '18px',
+            color: '#eaffef',
+            fontStyle: 'bold',
+          })
+          .setOrigin(0.5);
+        const pulse = this.add.circle(x, y, 30, 0x91e6a7, 0).setStrokeStyle(3, 0x91e6a7, 0.82);
+        animationLayer.add([node, label, pulse]);
+        this.tweens.add({
+          targets: pulse,
+          scale: 1.8,
+          alpha: { from: 0.82, to: 0 },
+          duration: 1150,
+          delay: index * 220,
+          repeat: 3,
+        });
+      });
+      this.tweens.add({
+        targets: uv,
+        scale: 1.7,
+        alpha: 0.02,
+        duration: 760,
+        yoyo: true,
+        repeat: 5,
+      });
+      this.tweens.add({ targets: film, x: 820, duration: 900, yoyo: true, repeat: 4 });
+      startClock(finishRun);
+    };
+
+    const renderMethod = (index: number, playNarration: boolean): void => {
+      clearAnimation();
+      activeIndex = Phaser.Math.Clamp(index, 0, methods.length - 1);
+      runComplete = false;
+      running = false;
+      const method = methods[activeIndex]!;
+      cardViews.forEach((view, viewIndex) => view.setAlpha(viewIndex === activeIndex ? 1 : 0.42));
+      methodTitle
+        .setText(i18n.t(method.title))
+        .setColor(Phaser.Display.Color.IntegerToColor(method.color).rgba);
+      methodBody.setText(i18n.t(method.body));
+      methodTag
+        .setText(i18n.t(method.tag))
+        .setColor(Phaser.Display.Color.IntegerToColor(method.color).rgba);
+      narrationSequence = createNarrationTextSequence(
+        this,
+        [[methodTitle], [methodBody], [methodTag]],
+        { depth: 2, paddingX: 8, paddingY: 4 },
+      );
+      animationLayer.add([...narrationSequence.targets]);
+      action.setText(i18n.t('lab.demoRun')).setEnabled(true);
+      addNote(960, 660, i18n.t('lab.demoReady'), '#c9e8ed');
+      if (!playNarration) return;
+      narrationService.play(method.cue, {
+        automatic: true,
+        automaticKey: `lab-demo-${activeIndex}-${++this.narrationInstance}`,
+        onStart: () => narrationSequence?.start(),
+        onProgress: (progress) => narrationSequence?.setProgress(progress),
+        onComplete: () => narrationSequence?.stop(true),
+        onError: () => narrationSequence?.stop(true),
+        onStop: () => narrationSequence?.stop(true),
+      });
+    };
+
+    action.onPress(() => {
+      if (running) return;
+      if (runComplete) {
+        if (activeIndex < methods.length - 1) renderMethod(activeIndex + 1, true);
+        else {
+          this.consoleVisited = true;
+          this.refreshZoneStates();
+          this.showLearningSummary();
+        }
+        return;
+      }
+      narrationService.stop();
+      narrationSequence?.stop(true);
+      animationLayer.removeAll(true);
+      narrationSequence = null;
+      running = true;
+      action.setText(i18n.t('lab.demoRunning')).setEnabled(false);
+      if (activeIndex === 0) animateVessel();
+      else if (activeIndex === 1) animateFixed();
+      else animateSensor();
+    });
+
+    root.once('destroy', () => {
+      clockTween?.stop();
+      clockTween = null;
+      scheduled.forEach((timer) => timer.remove(false));
+      scheduled = [];
+      narrationSequence = null;
+      narrationService.stop();
+    });
+    renderMethod(0, true);
+  }
+
   private showDeploymentResultModal(): void {
     const snapshot = this.deploymentRunSnapshot;
     const resultTitle =
@@ -2830,19 +3305,14 @@ export class Chapter2LabScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
     const sidebarBody = this.add
-      .text(
-        1600,
-        545,
-        snapshot.success ? i18n.t('lab.resultAdvantageBody') : '',
-        {
-          fontFamily: 'sans-serif',
-          fontSize: '21px',
-          color: '#d7edf1',
-          align: 'left',
-          lineSpacing: 14,
-          wordWrap: { width: 290, useAdvancedWrap: true },
-        },
-      )
+      .text(1600, 545, snapshot.success ? i18n.t('lab.resultAdvantageBody') : '', {
+        fontFamily: 'sans-serif',
+        fontSize: '21px',
+        color: '#d7edf1',
+        align: 'left',
+        lineSpacing: 14,
+        wordWrap: { width: 290, useAdvancedWrap: true },
+      })
       .setOrigin(0.5, 0);
     const sidebarReasons = this.add.container(1445, 545).setVisible(!snapshot.success);
     const renderFailureReasons = (): void => {
@@ -3066,6 +3536,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       },
     ] as const;
     const themeViews: Phaser.GameObjects.Container[] = [];
+    const themeSequences: NarrationHighlightSequence[] = [];
     themes.forEach((theme, index) => {
       const x = 490 + index * 470;
       const card = createResearchSurface(this, x, 470, 420, 260, {
@@ -3107,14 +3578,17 @@ export class Chapter2LabScene extends Phaser.Scene {
         })
         .setOrigin(0.5, 0);
       const themeView = this.add.container(0, 0, [card, markBubble, mark, title, body]);
+      const themeSequence = createNarrationTextSequence(this, [[mark], [title], [body]], {
+        paddingX: 12,
+        paddingY: 7,
+      });
+      themeSequence.targets.forEach((marker, order) =>
+        themeView.addAt(marker, Math.min(1 + order, themeView.list.length)),
+      );
       root.add(themeView);
       themeViews.push(themeView);
+      themeSequences.push(themeSequence);
     });
-    const summaryHighlight = this.add
-      .rectangle(490, 470, 438, 278, 0xf0c95a, 0.025)
-      .setStrokeStyle(4, Palette.gold, 0.96)
-      .setVisible(false);
-    root.add(summaryHighlight);
 
     const comparisonTitle = this.add
       .text(960, 620, i18n.t('lab.summaryMethodCompare'), {
@@ -3205,7 +3679,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     root.add(networkTakeaway);
 
     this.addModalButton(root, 700, 940, 310, i18n.t('common.backStep'), false, () => {
-      this.showDeploymentResultModal();
+      this.showDeploymentModal();
     });
     const finishButton = new ResearchButton(
       this,
@@ -3225,26 +3699,32 @@ export class Chapter2LabScene extends Phaser.Scene {
       'lab-summary-2',
       'lab-summary-3',
     ];
+    let summaryFinished = false;
+    const completeSummary = (): void => {
+      if (summaryFinished || this.modalRoot !== root) return;
+      summaryFinished = true;
+      themeViews.forEach((view) => view.setAlpha(1));
+      themeSequences.forEach((sequence) => sequence.stop(true));
+      finishButton.setText(i18n.t('lab.summaryFinish')).setEnabled(true);
+    };
     const narrateTheme = (index: number): void => {
-      if (this.modalRoot !== root) return;
+      if (this.modalRoot !== root || summaryFinished) return;
       if (index >= themeViews.length) {
-        themeViews.forEach((view) => view.setAlpha(1));
-        summaryHighlight.setVisible(false);
-        finishButton.setText(i18n.t('lab.summaryFinish')).setEnabled(true);
+        completeSummary();
         return;
       }
       themeViews.forEach((view, viewIndex) => view.setAlpha(viewIndex === index ? 1 : 0.38));
-      summaryHighlight
-        .setPosition(490 + index * 470, 470)
-        .setVisible(false)
-        .setAlpha(1);
-      this.tweens.killTweensOf(summaryHighlight);
+      const summaryHighlight = themeSequences[index];
+      if (summaryHighlight === undefined) {
+        narrateTheme(index + 1);
+        return;
+      }
+      summaryHighlight.stop(true);
       let finished = false;
       const finish = (): void => {
         if (finished) return;
         finished = true;
-        this.tweens.killTweensOf(summaryHighlight);
-        summaryHighlight.setVisible(false).setScale(1).setAlpha(1);
+        summaryHighlight.stop(true);
         narrateTheme(index + 1);
       };
       const cue = summaryCues[index];
@@ -3256,22 +3736,14 @@ export class Chapter2LabScene extends Phaser.Scene {
         automatic: true,
         automaticKey: `lab-summary-${index}`,
         onStart: () => {
-          summaryHighlight.setVisible(true).setAlpha(0.28).setScale(0.985);
-          this.tweens.add({
-            targets: summaryHighlight,
-            alpha: { from: 0.28, to: 1 },
-            scale: { from: 0.985, to: 1.025 },
-            duration: 520,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.InOut',
-          });
+          summaryHighlight.start();
         },
+        onProgress: (progress) => summaryHighlight.setProgress(progress),
         onComplete: finish,
         onError: finish,
+        onSkip: completeSummary,
         onStop: () => {
-          this.tweens.killTweensOf(summaryHighlight);
-          summaryHighlight.setVisible(false).setScale(1).setAlpha(1);
+          summaryHighlight.stop(true);
         },
       });
       if (!accepted) finish();
@@ -3279,7 +3751,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     const narrationStart = this.time.delayedCall(320, () => narrateTheme(0));
     root.once('destroy', () => {
       narrationStart.remove(false);
-      this.tweens.killTweensOf(summaryHighlight);
+      themeSequences.forEach((sequence) => sequence.stop(true));
       narrationService.stop();
     });
   }
@@ -3288,7 +3760,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     const root = this.createModal(
       this.format('lab.finalQuizEyebrow', { step: '1 / 2' }),
       i18n.t('lab.finalQuizTitle'),
-      i18n.t('lab.finalQuizBody'),
+      '',
       1500,
       820,
     );
@@ -3328,6 +3800,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     root.add([questionCard, question, optionsLabel, feedback]);
+    const records = this.addQuizRecords(root, false);
 
     let finishButton: Phaser.GameObjects.Container | null = null;
     let quizComplete = false;
@@ -3359,6 +3832,7 @@ export class Chapter2LabScene extends Phaser.Scene {
         quizComplete = true;
         button.setTone('primary');
         feedback.setText(i18n.t('lab.finalQuizCorrect')).setColor('#91e6a7');
+        this.finalQuizPassed.add(1);
         finishButton?.setVisible(true);
         choiceButtons.forEach((choiceButton) => choiceButton.setEnabled(false));
         narrationService.play('feedback-correct-v2');
@@ -3386,6 +3860,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       850,
       890,
       300,
+      [...records, question, ...choiceButtons.map((button) => button.label)],
     );
   }
 
@@ -3393,7 +3868,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     const root = this.createModal(
       this.format('lab.finalQuizEyebrow', { step: '2 / 2' }),
       i18n.t('lab.finalQuizTitle'),
-      i18n.t('lab.finalQuizBody'),
+      '',
       1500,
       820,
     );
@@ -3438,6 +3913,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     root.add([questionCard, question, optionsLabel, feedback]);
+    const records = this.addQuizRecords(root, true);
 
     let finishButton: Phaser.GameObjects.Container | null = null;
     let quizComplete = false;
@@ -3469,6 +3945,7 @@ export class Chapter2LabScene extends Phaser.Scene {
         quizComplete = true;
         button.setTone('primary');
         feedback.setText(i18n.t('lab.finalQuizSensorCorrect')).setColor('#91e6a7');
+        this.finalQuizPassed.add(2);
         finishButton?.setVisible(true);
         choiceButtons.forEach((choiceButton) => choiceButton.setEnabled(false));
         narrationService.play('feedback-correct-v2');
@@ -3496,160 +3973,168 @@ export class Chapter2LabScene extends Phaser.Scene {
       850,
       890,
       300,
+      [...records, question, ...choiceButtons.map((button) => button.label)],
     );
+  }
+
+  private addQuizRecords(
+    root: Phaser.GameObjects.Container,
+    sensor: boolean,
+  ): Phaser.GameObjects.Text[] {
+    const texts: Phaser.GameObjects.Text[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const x = 540 + index * 420;
+      const panel = createResearchSurface(this, x, 355, 390, 58, {
+        border: index === 2 ? Palette.gold : Palette.accent,
+        shadow: false,
+        radius: 12,
+      });
+      const text = this.add
+        .text(x, 355, i18n.t(`quiz.${sensor ? 'sensorRecord' : 'record'}${index + 1}`), {
+          fontFamily: 'sans-serif',
+          fontSize: '23px',
+          color: index === 2 ? '#ffe589' : '#d8fff8',
+          align: 'center',
+          wordWrap: { width: 365, useAdvancedWrap: true },
+        })
+        .setOrigin(0.5);
+      root.add([panel, text]);
+      texts.push(text);
+    }
+    return texts;
   }
 
   private showMissionCelebration(): void {
     const root = this.createModal(
       i18n.t('lab.endingEyebrow'),
-      i18n.t('lab.endingTitle'),
-      i18n.t('lab.endingBody'),
-      1380,
-      820,
+      i18n.t('investigation.title'),
+      i18n.t('investigation.body'),
+      1540,
+      900,
     );
-    const achievements = [
-      { mark: '01', key: 'lab.endingBadgeChange' },
-      { mark: '02', key: 'lab.endingBadgeEvidence' },
-      { mark: '03', key: 'lab.endingBadgeNetwork' },
+    const fieldComplete = gameState.completedMissionIds.includes('m1-first-dive');
+    const rows = [
+      [
+        'investigation.field',
+        fieldComplete ? 'investigation.fieldDone' : 'investigation.fieldPending',
+      ],
+      ['investigation.evidence', 'investigation.evidenceBody'],
+      ['investigation.plan', 'investigation.planBody'],
     ] as const;
-    achievements.forEach((achievement, index) => {
-      const x = 600 + index * 360;
-      const card = createResearchSurface(this, x, 440, 310, 108, {
-        fill: Palette.cardSoft,
-        border: index === 1 ? Palette.gold : Palette.success,
-        borderAlpha: 0.58,
-        radius: 18,
-        shadow: false,
-      });
-      const mark = this.add
-        .text(x - 112, 440, achievement.mark, {
-          fontFamily: 'monospace',
-          fontSize: '20px',
-          color: index === 1 ? '#f0c95a' : '#91e6a7',
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5);
-      const label = this.add
-        .text(x + 18, 440, i18n.t(achievement.key), {
+    rows.forEach(([heading, content], index) => {
+      const y = 420 + index * 155;
+      root.add(
+        createResearchSurface(this, 960, y, 1330, 130, {
+          fill: Palette.cardSoft,
+          border: Palette.accent,
+          shadow: false,
+          radius: 18,
+        }),
+      );
+      root.add(
+        this.add.text(340, y - 35, i18n.t(heading), {
           fontFamily: 'sans-serif',
-          fontSize: '24px',
-          color: Palette.textLight,
+          fontSize: '25px',
+          color: '#f0c95a',
           fontStyle: 'bold',
-          align: 'center',
-          wordWrap: { width: 225, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5);
-      root.add([card, mark, label]);
+        }),
+      );
+      root.add(
+        this.add
+          .text(650, y, i18n.t(content), {
+            fontFamily: 'sans-serif',
+            fontSize: '25px',
+            color: Palette.textLight,
+            wordWrap: { width: 910, useAdvancedWrap: true },
+            lineSpacing: 8,
+          })
+          .setOrigin(0, 0.5),
+      );
     });
-
-    const scienceSurface = createResearchSurface(this, 960, 665, 1120, 220, {
-      fill: Palette.cardSoft,
-      border: Palette.success,
-      borderAlpha: 0.68,
-      radius: 24,
-      shadow: false,
-    });
-    const scienceMark = this.add
-      .text(960, 575, '✦  OCEAN SCIENCE  ✦', {
-        fontFamily: 'monospace',
-        fontSize: '22px',
-        color: '#91e6a7',
-        fontStyle: 'bold',
-        letterSpacing: 2,
-      })
-      .setOrigin(0.5);
-    const scienceText = this.add
-      .text(960, 645, i18n.t('lab.endingRealScience'), {
-        fontFamily: 'sans-serif',
-        fontSize: '25px',
-        color: '#e5fbf6',
-        fontStyle: 'bold',
-        align: 'center',
-        lineSpacing: 10,
-        wordWrap: { width: 1000, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5);
-    const protectText = this.add
-      .text(960, 745, i18n.t('lab.endingProtect'), {
-        fontFamily: 'sans-serif',
-        fontSize: '24px',
-        color: '#fff3a8',
-        fontStyle: 'bold',
-        align: 'center',
-      })
-      .setOrigin(0.5);
-    root.add([scienceSurface, scienceMark, scienceText, protectText]);
-
-    for (let index = 0; index < 12; index += 1) {
-      const sparkle = this.add
-        .text(390 + index * 104, 370 + (index % 2) * 500, index % 3 === 0 ? '✦' : '·', {
-          fontFamily: 'sans-serif',
-          fontSize: index % 3 === 0 ? '30px' : '42px',
-          color: index % 2 === 0 ? '#ffe589' : '#8ff0df',
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5)
-        .setAlpha(0.2);
-      root.add(sparkle);
-      this.tweens.add({
-        targets: sparkle,
-        alpha: { from: 0.2, to: 1 },
-        scale: { from: 0.75, to: 1.25 },
-        duration: 620 + index * 24,
-        delay: index * 55,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.InOut',
-      });
-    }
-
-    const endingButton = new ResearchButton(
-      this,
-      960,
-      895,
-      480,
-      64,
-      i18n.t('lab.endingListenFirst'),
-      { tone: 'primary', fontSize: 22 },
+    this.addModalButton(root, 450, 925, 300, i18n.t('common.backStep'), false, () =>
+      this.showFinalQuizSensorQuestion(),
     );
-    endingButton.setEnabled(false);
-    endingButton.onPress(() => this.scene.start(SceneKeys.Menu, { screen: 'chapters' }));
-    root.add(endingButton.root);
+    this.addModalButton(root, 1370, 925, 650, i18n.t('investigation.certificate'), true, () =>
+      this.showScientistCertificate(),
+    );
+    this.addModalNarration(
+      root,
+      'lab-investigation-report',
+      { x: 960, y: 580, width: 1360, height: 450 },
+      830,
+      925,
+      300,
+      collectNarrationTextTargets(root, { x: 960, y: 500, width: 1500, height: 700 }).filter(
+        (text) => ['investigation.title', 'investigation.evidenceBody', 'investigation.planBody']
+          .some((key) => text.text === i18n.t(key)),
+      ),
+    );
+  }
 
-    const completeNarration = (): void => {
-      if (this.modalRoot !== root) return;
-      this.tweens.killTweensOf(scienceSurface);
-      scienceSurface.setAlpha(1);
-      endingButton.setText(i18n.t('lab.endingAction')).setEnabled(true);
-    };
-    const narrationStart = this.time.delayedCall(380, () => {
-      const accepted = narrationService.play('lab-ending', {
-        automatic: true,
-        automaticKey: 'lab-ending-screen',
-        onStart: () => {
-          this.tweens.add({
-            targets: scienceSurface,
-            alpha: { from: 0.72, to: 1 },
-            duration: 900,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.InOut',
-          });
-        },
-        onComplete: completeNarration,
-        onError: completeNarration,
-        onStop: () => {
-          this.tweens.killTweensOf(scienceSurface);
-          scienceSurface.setAlpha(1);
-        },
-      });
-      if (!accepted) completeNarration();
+  private showScientistCertificate(): void {
+    if (this.finalQuizPassed.size < 2) {
+      this.showFinalQuiz();
+      return;
+    }
+    const root = this.createModal(
+      i18n.t('certificate.body'),
+      i18n.t('certificate.title'),
+      i18n.t('certificate.award'),
+      1500,
+      900,
+    );
+    const paper = createResearchSurface(this, 960, 590, 1280, 410, {
+      fill: Palette.paper,
+      border: Palette.gold,
+      borderAlpha: 1,
+      goldRail: true,
     });
-    root.once('destroy', () => {
-      narrationStart.remove(false);
-      this.tweens.killTweensOf(scienceSurface);
-      narrationService.stop();
-    });
+    root.add(paper);
+    root.add(
+      this.add
+        .text(960, 460, '★', {
+          fontFamily: 'sans-serif',
+          fontSize: '82px',
+          color: '#a57a19',
+        })
+        .setOrigin(0.5),
+    );
+    root.add(
+      this.add
+        .text(960, 600, i18n.t('certificate.promise'), {
+          fontFamily: 'sans-serif',
+          fontSize: '31px',
+          color: '#143c50',
+          align: 'center',
+          lineSpacing: 18,
+          wordWrap: { width: 1100, useAdvancedWrap: true },
+        })
+        .setOrigin(0.5),
+    );
+    root.add(
+      this.add
+        .text(960, 750, i18n.t('certificate.note'), {
+          fontFamily: 'sans-serif',
+          fontSize: '21px',
+          color: '#516c75',
+          align: 'center',
+        })
+        .setOrigin(0.5),
+    );
+    this.addModalButton(root, 520, 925, 380, i18n.t('investigation.back'), false, () =>
+      this.showMissionCelebration(),
+    );
+    this.addModalButton(root, 1350, 925, 420, i18n.t('lab.endingAction'), true, () =>
+      this.scene.start(SceneKeys.Menu, { screen: 'chapters' }),
+    );
+    this.addModalNarration(
+      root,
+      'lab-ending',
+      { x: 960, y: 600, width: 1150, height: 250 },
+      940,
+      925,
+      300,
+    );
   }
 
   private drawDeviceGlyph(
@@ -3772,10 +4257,12 @@ export class Chapter2LabScene extends Phaser.Scene {
     label: string,
     primary: boolean,
     onClick: () => void,
+    glowTone: 'aqua' | 'gold' | 'none' = 'gold',
   ): Phaser.GameObjects.Container {
     const button = new ResearchButton(this, x, y, width, 64, label, {
       tone: primary ? 'primary' : 'secondary',
       fontSize: 22,
+      glowTone: primary ? glowTone : 'none',
     });
     button.onPress(onClick);
     root.add(button.root);
@@ -3795,14 +4282,72 @@ export class Chapter2LabScene extends Phaser.Scene {
     buttonX: number,
     buttonY: number,
     buttonWidth = 320,
+    explicitTargets?: readonly Phaser.GameObjects.Text[],
   ): Phaser.GameObjects.Container {
     const cues = typeof cueOrCues === 'string' ? [cueOrCues] : cueOrCues;
     const narrationGroupKey = `lab-modal-${++this.narrationInstance}`;
-    const highlight = this.add
-      .rectangle(bounds.x, bounds.y, bounds.width, bounds.height, 0xf0c95a, 0.018)
-      .setStrokeStyle(4, Palette.gold, 0.82)
-      .setVisible(false);
-    root.addAt(highlight, Math.min(2, root.list.length));
+    const normalizeNarrationText = (value: string): string =>
+      value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const transcript = normalizeNarrationText(
+      cues.map((cue) => narrationService.getTranscript(cue)).join(' '),
+    );
+    const regionTargets = collectNarrationTextTargets(root, bounds)
+      .filter((target) => {
+        const text = normalizeNarrationText(target.text);
+        return text.length >= 3 && (transcript.includes(text) || text.includes(transcript));
+      })
+      .sort((left, right) => {
+        const yDifference = left.getBounds().centerY - right.getBounds().centerY;
+        return Math.abs(yDifference) > 10
+          ? yDifference
+          : left.getBounds().centerX - right.getBounds().centerX;
+      });
+    // Each clip owns the lines it actually speaks, so the pen travels with the
+    // voice instead of racing through every line of a multi-clip modal.
+    const cueSequences: NarrationHighlightSequence[] = cues.map((cue) => {
+      const cueText = normalizeNarrationText(narrationService.getTranscript(cue));
+      const targets =
+        explicitTargets ??
+        regionTargets.filter((target) => {
+          const text = normalizeNarrationText(target.text);
+          return text.length >= 3 && (cueText.includes(text) || text.includes(cueText));
+        });
+      return createNarrationTextSequence(
+        this,
+        targets.map((target) => [target]),
+      );
+    });
+    const hasLineMarkers = cueSequences.some((sequence) => sequence.targets.length > 0);
+    // The recording is often worded differently from the on-screen copy. In
+    // that case the pen still walks every line of the region, in reading order,
+    // instead of collapsing back into one frame over the whole panel.
+    const sweepSequence = hasLineMarkers
+      ? null
+      : createNarrationTextSequence(
+          this,
+          collectNarrationTextTargets(root, bounds)
+            .filter((target) => normalizeNarrationText(target.text).length >= 3)
+            .sort((left, right) => {
+              const yDifference = left.getBounds().centerY - right.getBounds().centerY;
+              return Math.abs(yDifference) > 10
+                ? yDifference
+                : left.getBounds().centerX - right.getBounds().centerX;
+            })
+            .map((target) => [target]),
+        );
+    const hasSweepMarkers = sweepSequence !== null && sweepSequence.targets.length > 0;
+    const frame =
+      hasLineMarkers || hasSweepMarkers
+        ? null
+        : this.add
+            .rectangle(bounds.x, bounds.y, bounds.width, bounds.height, 0xf0c95a, 0.018)
+            .setStrokeStyle(4, Palette.gold, 0.82)
+            .setVisible(false);
+    const frameSequence =
+      frame === null ? null : createNarrationHighlightSequence(this, [frame], [1]);
+    cueSequences.forEach((sequence) => sequence.targets.forEach((marker) => root.add(marker)));
+    sweepSequence?.targets.forEach((marker) => root.add(marker));
+    if (frame !== null) root.addAt(frame, Math.min(2, root.list.length));
 
     const voiceButton = new ResearchButton(
       this,
@@ -3816,12 +4361,17 @@ export class Chapter2LabScene extends Phaser.Scene {
     root.add(voiceButton.root);
 
     const stopHighlight = (): void => {
-      this.tweens.killTweensOf(highlight);
-      if (highlight.active) highlight.setVisible(false).setAlpha(1);
+      cueSequences.forEach((sequence) => sequence.stop(true));
+      sweepSequence?.stop(true);
+      frameSequence?.stop(true);
     };
     const setReady = (key = 'report.aiVoiceReplay'): void => {
       if (this.modalRoot !== root || !voiceButton.root.active) return;
       voiceButton.setText(i18n.t(key)).setEnabled(true);
+    };
+    const finishNarrationGroup = (): void => {
+      stopHighlight();
+      setReady();
     };
     const play = (automatic = false): void => {
       if (this.modalRoot !== root) return;
@@ -3829,28 +4379,26 @@ export class Chapter2LabScene extends Phaser.Scene {
       const playCue = (index: number): void => {
         const cue = cues[index];
         if (cue === undefined) {
-          stopHighlight();
-          setReady();
+          finishNarrationGroup();
           return;
         }
+        const lineSequence = cueSequences[index];
+        const activeSequence =
+          lineSequence !== undefined && lineSequence.targets.length > 0
+            ? lineSequence
+            : (sweepSequence ?? frameSequence);
         const accepted = narrationService.play(cue, {
           automatic,
           automaticKey: `${narrationGroupKey}-${index}`,
           onStart: () => {
-            if (this.modalRoot !== root || !highlight.active) return;
-            this.tweens.killTweensOf(highlight);
-            highlight.setVisible(true).setAlpha(0.34);
-            this.tweens.add({
-              targets: highlight,
-              alpha: { from: 0.34, to: 1 },
-              duration: 520,
-              yoyo: true,
-              repeat: -1,
-              ease: 'Sine.InOut',
-            });
+            if (this.modalRoot !== root) return;
+            stopHighlight();
+            activeSequence?.start();
           },
+          onProgress: (progress) => activeSequence?.setProgress(progress),
           onComplete: () => playCue(index + 1),
           onError: () => playCue(index + 1),
+          onSkip: finishNarrationGroup,
           onStop: () => {
             stopHighlight();
             setReady();

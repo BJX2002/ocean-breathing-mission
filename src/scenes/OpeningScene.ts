@@ -10,6 +10,13 @@ import { queueSceneArt } from '../graphics/SceneArtLoader';
 import { usesTouchControls } from '../input/ControlScheme';
 import { narrationService, type NarrationCueId } from '../services/NarrationService';
 import { createResearchSurface } from '../ui/ResearchUi';
+import { createStoryHandoff } from '../ui/StoryHandoff';
+import { createNarrationStatusBar } from '../ui/NarrationStatusBar';
+import {
+  createNarrationHighlightSequence,
+  createNarrationTextSequence,
+  type NarrationHighlightSequence,
+} from '../ui/NarrationHighlight';
 import {
   getOpeningVideoFile,
   historicalPhotoKeyForStation,
@@ -18,7 +25,7 @@ import {
   type OpeningVoice,
 } from './OpeningModel';
 
-const PHOTO_KEYS = ['cs-1', 'cs-2', 'cs-3'] as const;
+const PHOTO_KEYS = ['cs-1', 'cs-3'] as const;
 
 interface OpeningSceneData {
   readonly startWithNarration?: boolean;
@@ -51,18 +58,6 @@ const PHOTO_HOTSPOTS: readonly (readonly PhotoHotspot[])[] = [
   [
     {
       id: 'summary',
-      x: 0.58,
-      y: 0.52,
-      reactionKey: 'opening.hotspot.s2.summary.reaction',
-      recordKey: 'opening.hotspot.s2.summary.record',
-      guideTitleKey: 'opening.guide.s2.title',
-      guideBodyKey: 'opening.guide.s2.body',
-      guideTextureKey: 'chapter1-subject-reef-grouper',
-    },
-  ],
-  [
-    {
-      id: 'summary',
       // Place the clue on the prominent right-hand sea cucumber instead of
       // the empty patch of seabed between the two foreground animals.
       x: 0.7,
@@ -76,7 +71,7 @@ const PHOTO_HOTSPOTS: readonly (readonly PhotoHotspot[])[] = [
   ],
 ] as const;
 
-/** Chapter 1 narrative gate: OP01 → historical photos → OP02 → dive. */
+/** Chapter 1 narrative gate: OP01 → DO cause → historical photos → OP02 → dive. */
 export class OpeningScene extends Phaser.Scene {
   private stage: OpeningStage = 'op01';
   private voice: OpeningVoice = 'can';
@@ -117,27 +112,25 @@ export class OpeningScene extends Phaser.Scene {
 
   preload(): void {
     queueSceneArt(this, CHAPTER1_ART_MANIFEST);
-    narrationService.preload(['opening-photo-review', 'opening-photo-conclusion']);
+    narrationService.preload([
+      'opening-do-cause',
+      'opening-photo-review',
+      'opening-photo-conclusion',
+    ]);
   }
 
   create(): void {
     narrationService.resetAutomaticStarts();
     const requestedScreen = new URLSearchParams(window.location.search).get('screen');
     const diveDebugScreens = [
+      'chapter-bridge',
       'dive',
       'briefing',
       'recap',
       'report',
-      'food-chain',
-      'food-lesson',
-      'fish-oxygen',
       'do',
       'viewfinder1',
       'viewfinder2',
-      'viewfinder3',
-      'subject-viewfinder1',
-      'subject-viewfinder2',
-      'subject-viewfinder3',
     ];
     if (gameState.debugMode && diveDebugScreens.includes(requestedScreen ?? '')) {
       this.scene.start(SceneKeys.Dive);
@@ -146,9 +139,11 @@ export class OpeningScene extends Phaser.Scene {
     this.stage =
       gameState.debugMode && requestedScreen === 'archive'
         ? 'photoReview'
-        : gameState.debugMode && requestedScreen === 'photo-conclusion'
-          ? 'photoConclusion'
-          : 'op01';
+        : gameState.debugMode && requestedScreen === 'do-cause'
+          ? 'doCause'
+          : gameState.debugMode && requestedScreen === 'photo-conclusion'
+            ? 'photoConclusion'
+            : 'op01';
     this.voice = experiencePreferences.getVoice();
     eventBus.emit('scene:changed', { sceneKey: SceneKeys.Opening });
     this.input.keyboard?.on('keydown-ESC', this.onEscape, this);
@@ -161,6 +156,7 @@ export class OpeningScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-A', this.onPhotoPrevious, this);
     this.input.keyboard?.on('keydown-D', this.onPhotoNext, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+    createNarrationStatusBar(this);
     this.renderStage();
   }
 
@@ -168,6 +164,11 @@ export class OpeningScene extends Phaser.Scene {
     narrationService.stop();
     this.clearUi();
     this.destroyVideo();
+    if (this.stage === 'doCause') {
+      this.renderDoCause();
+      this.sharpenText();
+      return;
+    }
     if (this.stage === 'photoReview') {
       this.renderPhotoReview();
       this.sharpenText();
@@ -299,7 +300,7 @@ export class OpeningScene extends Phaser.Scene {
     skipButton.on(Phaser.Input.Events.POINTER_UP, () => {
       if (stage === 'op01') {
         this.photoIndex = 0;
-        this.stage = 'photoReview';
+        this.stage = 'doCause';
         this.renderStage();
       } else {
         this.goToDive();
@@ -457,7 +458,7 @@ export class OpeningScene extends Phaser.Scene {
     continueButton.on(Phaser.Input.Events.POINTER_UP, () => {
       if (stage === 'op01') {
         this.photoIndex = 0;
-        this.stage = 'photoReview';
+        this.stage = 'doCause';
         this.renderStage();
       } else {
         this.goToDive();
@@ -468,7 +469,7 @@ export class OpeningScene extends Phaser.Scene {
     skipButton.on(Phaser.Input.Events.POINTER_UP, () => {
       if (stage === 'op01') {
         this.photoIndex = 0;
-        this.stage = 'photoReview';
+        this.stage = 'doCause';
         this.renderStage();
       } else {
         this.goToDive();
@@ -498,6 +499,325 @@ export class OpeningScene extends Phaser.Scene {
       .image(x, y, key)
       .setDisplaySize(source.width * scale, source.height * scale)
       .setDepth(depth);
+  }
+
+  /** Put the scientific reason for monitoring at the front of the experience. */
+  private renderDoCause(): void {
+    this.uiObjects.push(
+      this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x031522, 1).setOrigin(0).setDepth(-10),
+    );
+    if (this.textures.exists('chapter1-distant-reef-background')) {
+      this.uiObjects.push(
+        this.add
+          .image(GAME_WIDTH / 2, 485, 'chapter1-distant-reef-background')
+          .setDisplaySize(GAME_WIDTH, 790)
+          .setAlpha(0.2)
+          .setDepth(-9),
+      );
+    }
+
+    const eyebrow = this.add
+      .text(72, 48, 'CHAPTER 01  /  WHY DO MATTERS', {
+        fontFamily: 'monospace',
+        fontSize: '22px',
+        color: Palette.accentText,
+        fontStyle: 'bold',
+      })
+      .setDepth(10);
+    const title = this.add
+      .text(GAME_WIDTH / 2, 102, i18n.t('opening.doCauseTitle'), {
+        fontFamily: 'sans-serif',
+        fontSize: '48px',
+        color: Palette.textLight,
+        fontStyle: 'bold',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(10);
+    const lead = this.add
+      .text(GAME_WIDTH / 2, 164, i18n.t('opening.doCauseLead'), {
+        fontFamily: 'sans-serif',
+        fontSize: '24px',
+        color: '#c9e8ed',
+        align: 'center',
+        wordWrap: { width: 1360, useAdvancedWrap: true },
+      })
+      .setOrigin(0.5)
+      .setDepth(10);
+
+    const water = createResearchSurface(this, 960, 414, 1450, 390, {
+      depth: 1,
+      fill: 0x0a4055,
+      border: Palette.accentSoft,
+      borderAlpha: 0.55,
+      radius: 28,
+      shadow: true,
+    });
+    const surfaceLine = this.add.rectangle(960, 268, 1380, 4, 0x8df1eb, 0.7).setDepth(3);
+    const seabed = this.add.ellipse(960, 566, 1430, 150, 0x355248, 0.96).setDepth(3);
+    const doLabel = this.add
+      .text(330, 330, i18n.t('opening.doCauseGauge'), {
+        fontFamily: 'monospace',
+        fontSize: '21px',
+        color: '#dffcff',
+        fontStyle: 'bold',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(6);
+    const gaugeBack = this.add.rectangle(330, 445, 52, 170, 0x071a25, 0.92).setDepth(5);
+    const gaugeFill = this.add
+      .rectangle(330, 490, 34, 130, 0x62ded0, 0.95)
+      .setOrigin(0.5, 1)
+      .setDepth(6);
+    const gaugeValue = this.add
+      .text(330, 550, '6.0 mg/L', {
+        fontFamily: 'monospace',
+        fontSize: '20px',
+        color: '#9ff8eb',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5)
+      .setDepth(6);
+
+    const fish = this.add.container(910, 382).setDepth(6);
+    const makeFish = (x: number, y: number, scale: number, color: number) => {
+      const silhouette = this.add.graphics();
+      silhouette.fillStyle(color, 1);
+      silhouette.fillEllipse(0, 0, 116, 52);
+      silhouette.fillTriangle(-48, 0, -92, -31, -92, 31);
+      silhouette.fillTriangle(-12, -21, 16, -42, 30, -18);
+      silhouette.fillTriangle(-6, 21, 18, 37, 33, 17);
+      silhouette.fillStyle(0xb7f4ef, 0.42);
+      silhouette.fillEllipse(14, -5, 58, 22);
+      silhouette.fillStyle(0x04131f, 1);
+      silhouette.fillCircle(38, -8, 4.5);
+      silhouette.lineStyle(2, 0x135366, 0.9);
+      silhouette.lineBetween(55, 4, 48, 5);
+      const view = this.add.container(x, y, [silhouette]).setScale(scale);
+      fish.add(view);
+      return view;
+    };
+    makeFish(10, -5, 1, 0x63ccd3);
+    makeFish(-118, -48, 0.62, 0x78dce0).setAlpha(0.82);
+    makeFish(-155, 46, 0.48, 0x50b9c6).setAlpha(0.75);
+    const fishLabel = this.add
+      .text(-20, 76, i18n.t('opening.doCauseMobileLife'), {
+        fontFamily: 'sans-serif',
+        fontSize: '18px',
+        color: '#dffcff',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5);
+    fish.add(fishLabel);
+
+    const benthic = this.add.container(1080, 520).setDepth(6);
+    const benthicBody = this.add.ellipse(0, 0, 120, 42, 0xd39d68, 1);
+    const benthicDots = this.add.graphics().fillStyle(0xffd2a0, 0.9);
+    for (let x = -42; x <= 42; x += 21) benthicDots.fillCircle(x, -4, 4);
+    const benthicLabel = this.add
+      .text(0, 38, i18n.t('opening.doCauseBenthicLife'), {
+        fontFamily: 'sans-serif',
+        fontSize: '18px',
+        color: '#fff0d0',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5);
+    benthic.add([benthicBody, benthicDots, benthicLabel]);
+
+    const zoneLabel = this.add
+      .text(1470, 480, i18n.t('opening.doCauseZone'), {
+        fontFamily: 'sans-serif',
+        fontSize: '28px',
+        color: '#ffd080',
+        fontStyle: 'bold',
+        align: 'center',
+        backgroundColor: '#5e321fdd',
+        padding: { x: 18, y: 10 },
+      })
+      .setOrigin(0.5)
+      .setAlpha(0)
+      .setDepth(7);
+
+    const mainConsequence = this.add
+      .text(GAME_WIDTH / 2, 626, i18n.t('opening.doCauseHeadline'), {
+        fontFamily: 'sans-serif',
+        fontSize: '29px',
+        color: '#ffe3a3',
+        fontStyle: 'bold',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setAlpha(0)
+      .setDepth(8);
+
+    const stepKeys = [
+      'opening.doCauseStep1',
+      'opening.doCauseStep2',
+      'opening.doCauseStep3',
+      'opening.doCauseStep4',
+      'opening.doCauseStep5',
+    ] as const;
+    const stepTexts: Phaser.GameObjects.Text[] = [];
+    const stepObjects: Phaser.GameObjects.GameObject[] = [];
+    stepKeys.forEach((key, index) => {
+      const x = 246 + index * 357;
+      const card = createResearchSurface(this, x, 735, 315, 142, {
+        depth: 4,
+        fill: 0x0b2e3d,
+        border: index >= 3 ? Palette.gold : Palette.accent,
+        borderAlpha: 0.52,
+        radius: 18,
+        shadow: false,
+      });
+      const number = this.add
+        .text(x, 684, `0${index + 1}`, {
+          fontFamily: 'monospace',
+          fontSize: '18px',
+          color: '#f3cf64',
+          fontStyle: 'bold',
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+      const text = this.add
+        .text(x, 742, i18n.t(key), {
+          fontFamily: 'sans-serif',
+          fontSize: i18n.getLocale() === 'en' ? '18px' : '21px',
+          color: '#e7f8fa',
+          fontStyle: 'bold',
+          align: 'center',
+          lineSpacing: 4,
+          wordWrap: { width: 280, useAdvancedWrap: true },
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+      stepTexts.push(text);
+      stepObjects.push(card, number, text);
+      if (index < stepKeys.length - 1) {
+        stepObjects.push(
+          this.add
+            .text(x + 178, 735, '→', {
+              fontFamily: 'sans-serif',
+              fontSize: '34px',
+              color: '#61c9c8',
+              fontStyle: 'bold',
+            })
+            .setOrigin(0.5)
+            .setDepth(6),
+        );
+      }
+    });
+
+    const caution = this.add
+      .text(GAME_WIDTH / 2, 842, i18n.t('opening.doCauseCaution'), {
+        fontFamily: 'sans-serif',
+        fontSize: '20px',
+        color: '#ffe8ae',
+        align: 'center',
+        fontStyle: 'bold',
+        wordWrap: { width: 1440, useAdvancedWrap: true },
+      })
+      .setOrigin(0.5)
+      .setDepth(8);
+    const missionBridge = this.add
+      .text(GAME_WIDTH / 2, 892, i18n.t('opening.doCauseMissionBridge'), {
+        fontFamily: 'sans-serif',
+        fontSize: i18n.getLocale() === 'en' ? '18px' : '20px',
+        color: '#b9f3e7',
+        align: 'center',
+        fontStyle: 'bold',
+        lineSpacing: 3,
+        wordWrap: { width: 1460, useAdvancedWrap: true },
+      })
+      .setOrigin(0.5)
+      .setDepth(8);
+    const narrationHighlight = createNarrationTextSequence(
+      this,
+      [
+        [lead],
+        ...stepTexts.map((text) => [text]),
+        [caution],
+        [missionBridge],
+      ],
+      { depth: 4.5, paddingX: 8, paddingY: 4 },
+    );
+    const continueButton = this.addButton(1160, 970, i18n.t('opening.doCauseListenFirst'), true);
+    continueButton.disableInteractive().setAlpha(0.48);
+    const replayButton = this.addButton(760, 970, i18n.t('report.aiVoiceReplay'), false);
+
+    const setVisualProgress = (progress: number): void => {
+      const p = Phaser.Math.Clamp(progress, 0, 1);
+      gaugeFill.setDisplaySize(34, Math.max(18, 130 * (1 - p * 0.78)));
+      const value = 6 - p * 4.3;
+      gaugeValue
+        .setText(`${value.toFixed(1)} mg/L`)
+        .setColor(value < 2.5 ? '#ff9c86' : value < 4 ? '#ffd873' : '#9ff8eb');
+      gaugeFill.setFillStyle(value < 2.5 ? 0xf47e68 : value < 4 ? 0xf0c95a : 0x62ded0, 0.95);
+      fish.x = Phaser.Math.Linear(910, 1510, Phaser.Math.Clamp((p - 0.36) / 0.3, 0, 1));
+      fish.setAlpha(1 - Phaser.Math.Clamp((p - 0.62) / 0.18, 0, 0.82));
+      benthic.setAlpha(1 - Phaser.Math.Clamp((p - 0.68) / 0.2, 0, 0.58));
+      benthicBody.setFillStyle(p > 0.68 ? 0xa96e5f : 0xd39d68, 1);
+      zoneLabel.setAlpha(Phaser.Math.Clamp((p - 0.78) / 0.12, 0, 1));
+      mainConsequence.setAlpha(Phaser.Math.Clamp((p - 0.68) / 0.12, 0, 1));
+    };
+    const unlockContinue = (): void => {
+      setVisualProgress(1);
+      narrationHighlight.stop(true);
+      continueButton
+        .setText(i18n.t('opening.doCauseContinue'))
+        .setInteractive({ useHandCursor: true })
+        .setAlpha(1);
+      this.pulseTextButton(continueButton);
+      replayButton.setText(i18n.t('report.aiVoiceReplay')).setInteractive({ useHandCursor: true });
+    };
+    const playNarration = (automatic: boolean): void => {
+      replayButton.setText(i18n.t('report.aiVoicePlaying')).disableInteractive().setAlpha(0.6);
+      const accepted = narrationService.play('opening-do-cause', {
+        automatic,
+        automaticKey: 'opening-do-cause-screen',
+        onStart: () => narrationHighlight.start(),
+        onProgress: (progress) => {
+          narrationHighlight.setProgress(progress);
+          setVisualProgress(progress);
+        },
+        onComplete: unlockContinue,
+        onError: unlockContinue,
+        onSkip: unlockContinue,
+        onStop: () => narrationHighlight.stop(true),
+      });
+      if (!accepted) unlockContinue();
+    };
+    continueButton.on(Phaser.Input.Events.POINTER_UP, () => {
+      this.photoIndex = 0;
+      this.stage = 'photoReview';
+      this.renderStage();
+    });
+    replayButton.on(Phaser.Input.Events.POINTER_UP, () => playNarration(false));
+
+    this.uiObjects.push(
+      eyebrow,
+      title,
+      lead,
+      water,
+      surfaceLine,
+      seabed,
+      doLabel,
+      gaugeBack,
+      gaugeFill,
+      gaugeValue,
+      fish,
+      benthic,
+      zoneLabel,
+      mainConsequence,
+      ...stepObjects,
+      caution,
+      missionBridge,
+      ...narrationHighlight.targets,
+    );
+    setVisualProgress(0);
+    this.time.delayedCall(260, () => {
+      if (this.stage === 'doCause') playNarration(true);
+    });
   }
 
   private renderPhotoReview(): void {
@@ -598,7 +918,7 @@ export class OpeningScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const backNumber = this.add
-        .text(0, 22, `0${this.photoIndex + 1} / 03`, {
+        .text(0, 22, `0${this.photoIndex + 1} / 0${PHOTO_KEYS.length}`, {
           fontFamily: 'monospace',
           fontSize: '19px',
           color: Palette.textLight,
@@ -621,7 +941,7 @@ export class OpeningScene extends Phaser.Scene {
       .text(
         viewportX,
         276,
-        `${i18n.t('dive.historicalPhoto')} ${this.photoIndex + 1} / 3  ·  ${i18n.t(`dive.station${this.photoIndex + 1}`)}`,
+        `${i18n.t('dive.historicalPhoto')} ${this.photoIndex + 1} / ${PHOTO_KEYS.length}  ·  ${i18n.t(`dive.station${stationId.slice(-1)}`)}`,
         {
           fontFamily: 'sans-serif',
           fontSize: '31px',
@@ -631,11 +951,6 @@ export class OpeningScene extends Phaser.Scene {
       )
       .setOrigin(0.5)
       .setDepth(10);
-    const narrationHighlight = this.add
-      .rectangle(760, 848, 990, 116, 0xf0c95a, 0.025)
-      .setStrokeStyle(4, Palette.gold, 0.9)
-      .setDepth(9)
-      .setVisible(false);
     const stepLabel = this.add
       .text(286, 820, i18n.t('common.stepLabel'), {
         fontFamily: 'monospace',
@@ -673,24 +988,29 @@ export class OpeningScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5)
       .setDepth(10);
+    const narrationHighlight = createNarrationTextSequence(
+      this,
+      [
+        [stepLabel, stepHint],
+        [tipLabel, controlHint],
+      ],
+      { depth: 9, paddingX: 12, paddingY: 6 },
+    );
     this.uiObjects.push(
       viewport,
       label,
-      narrationHighlight,
+      ...narrationHighlight.targets,
       stepLabel,
       stepHint,
       tipLabel,
       controlHint,
     );
 
-    const tabX = 430;
-    for (const [index, stationName] of [
-      i18n.t('dive.station1'),
-      i18n.t('dive.station2'),
-      i18n.t('dive.station3'),
-    ].entries()) {
+    const tabX = 560;
+    for (const [index, tabStationId] of PHOTO_KEYS.entries()) {
+      const stationName = i18n.t(`dive.station${tabStationId.slice(-1)}`);
       const tab = this.addButton(
-        tabX + index * 330,
+        tabX + index * 520,
         220,
         `${index + 1} · ${stationName}`,
         index === this.photoIndex,
@@ -789,7 +1109,7 @@ export class OpeningScene extends Phaser.Scene {
       this.photoZoom = 1;
       this.photoYaw = 0;
       this.photoPitch = 0;
-      this.stage = 'op01';
+      this.stage = 'doCause';
       this.startWithNarration = false;
       this.renderStage();
     });
@@ -840,11 +1160,6 @@ export class OpeningScene extends Phaser.Scene {
       shadow: true,
       goldRail: true,
     });
-    const narrationHighlight = this.add
-      .rectangle(GAME_WIDTH / 2, 430, 1320, 430, 0xf0c95a, 0.02)
-      .setStrokeStyle(4, Palette.gold, 0.88)
-      .setDepth(2)
-      .setVisible(false);
     const title = this.add
       .text(GAME_WIDTH / 2, 170, i18n.t('opening.photoConclusionTitle'), {
         fontFamily: 'sans-serif',
@@ -889,9 +1204,10 @@ export class OpeningScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(3);
-    this.uiObjects.push(panel, narrationHighlight, title, question, options, feedback);
+    this.uiObjects.push(panel, title, question, options, feedback);
 
     let continueButton: Phaser.GameObjects.Text | null = null;
+    const choiceTexts: Phaser.GameObjects.Text[] = [];
     const choices = [
       { key: 'opening.photoConclusionA', correct: true },
       { key: 'opening.photoConclusionB', correct: false },
@@ -916,6 +1232,7 @@ export class OpeningScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(5);
+      choiceTexts.push(choiceText);
       this.uiObjects.push(card, choiceText);
       card.on(Phaser.Input.Events.POINTER_OVER, () => {
         card.setFillStyle(0x18516a, 1).setStrokeStyle(3, 0x91ded8, 0.95);
@@ -940,6 +1257,18 @@ export class OpeningScene extends Phaser.Scene {
         if (choice.correct && continueButton !== null) this.pulseTextButton(continueButton);
       });
     });
+    const narrationHighlight = createNarrationTextSequence(
+      this,
+      [[question], ...choiceTexts.map((choiceText) => [choiceText])],
+      {
+        // The choice cards sit at depth 3, so the translucent marker must be
+        // above their fills to remain visible behind the narrated labels.
+        depth: 6,
+        paddingX: 18,
+        paddingY: 12,
+      },
+    );
+    this.uiObjects.push(...narrationHighlight.targets);
     continueButton = this.addButton(
       GAME_WIDTH / 2,
       835,
@@ -1255,36 +1584,33 @@ export class OpeningScene extends Phaser.Scene {
 
   private playNarrationCue(
     cue: NarrationCueId,
-    highlightTarget: Phaser.GameObjects.GameObject,
+    highlightTarget: Phaser.GameObjects.GameObject | NarrationHighlightSequence,
     options: {
       readonly automatic?: boolean;
       readonly onComplete?: () => void;
       readonly onError?: () => void;
     } = {},
   ): boolean {
-    const target = highlightTarget as Phaser.GameObjects.GameObject & {
-      setAlpha(value: number): Phaser.GameObjects.GameObject;
-      setVisible(value: boolean): Phaser.GameObjects.GameObject;
-    };
+    const isSequence = (
+      value: Phaser.GameObjects.GameObject | NarrationHighlightSequence,
+    ): value is NarrationHighlightSequence => 'setProgress' in value && 'targets' in value;
+    const target = isSequence(highlightTarget)
+      ? highlightTarget
+      : createNarrationHighlightSequence(this, [
+          highlightTarget as Phaser.GameObjects.GameObject & {
+            setAlpha(value: number): unknown;
+            setVisible(value: boolean): unknown;
+          },
+        ]);
     const stopPulse = (): void => {
-      this.tweens.killTweensOf(target);
-      target.setAlpha(1);
-      target.setVisible(false);
+      target.stop(true);
     };
     const accepted = narrationService.play(cue, {
       automatic: options.automatic,
       onStart: () => {
-        target.setVisible(true);
-        target.setAlpha(0.42);
-        this.tweens.add({
-          targets: target,
-          alpha: { from: 0.42, to: 1 },
-          duration: 560,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.InOut',
-        });
+        target.start();
       },
+      onProgress: (progress) => target.setProgress(progress),
       onComplete: () => {
         stopPulse();
         options.onComplete?.();
@@ -1305,7 +1631,7 @@ export class OpeningScene extends Phaser.Scene {
   private handleVideoComplete(stage: 'op01' | 'op02'): void {
     if (stage === 'op01') {
       this.photoIndex = 0;
-      this.stage = 'photoReview';
+      this.stage = 'doCause';
       this.renderStage();
       return;
     }
@@ -1313,8 +1639,15 @@ export class OpeningScene extends Phaser.Scene {
   }
 
   private goToDive(): void {
-    gameState.selectedChapter = 1;
-    this.scene.start(SceneKeys.Dive);
+    this.destroyVideo();
+    this.clearUi();
+    narrationService.stop();
+    this.uiObjects.push(
+      createStoryHandoff(this, 'handoff.dive', 'opening-dive-handoff', () => {
+        gameState.selectedChapter = 1;
+        this.scene.start(SceneKeys.Dive);
+      }),
+    );
   }
 
   private readonly onEscape = (): void => {
@@ -1485,7 +1818,10 @@ export class OpeningScene extends Phaser.Scene {
   private sharpenText(): void {
     const resolution = Math.min(window.devicePixelRatio || 1, 2);
     for (const object of this.children.list) {
-      if (object instanceof Phaser.GameObjects.Text) object.setResolution(resolution);
+      if (object instanceof Phaser.GameObjects.Text) {
+        object.setResolution(object.style.backgroundColor ? 1 : resolution);
+        object.updateText();
+      }
     }
   }
 

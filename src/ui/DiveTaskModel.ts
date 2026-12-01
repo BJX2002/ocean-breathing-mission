@@ -3,6 +3,8 @@ export type DiveFieldTask =
       readonly kind: 'station';
       readonly stationId: string;
       readonly stationNumber: 1 | 2 | 3;
+      /** The station photograph also records its nearby representative organism. */
+      readonly mergedSpeciesId?: string;
     }
   | {
       readonly kind: 'subject';
@@ -12,38 +14,33 @@ export type DiveFieldTask =
     };
 
 /**
- * The Chapter 1 field survey is intentionally linear for first-time players:
- * each repeat-photo station immediately hands off to one representative
- * organism before the next station becomes the main target.
+ * The streamlined Chapter 1 survey keeps two contrasting locations. Each
+ * repeat photograph also records its nearby representative organism, so the
+ * learner does not have to repeat a second close-up step.
  */
 export const DIVE_FIELD_TASKS: readonly DiveFieldTask[] = [
-  { kind: 'station', stationId: 'cs-1', stationNumber: 1 },
   {
-    kind: 'subject',
+    kind: 'station',
     stationId: 'cs-1',
     stationNumber: 1,
-    speciesId: 'blue-damselfish',
+    mergedSpeciesId: 'blue-damselfish',
   },
-  { kind: 'station', stationId: 'cs-2', stationNumber: 2 },
   {
-    kind: 'subject',
-    stationId: 'cs-2',
-    stationNumber: 2,
-    speciesId: 'reef-grouper',
-  },
-  { kind: 'station', stationId: 'cs-3', stationNumber: 3 },
-  {
-    kind: 'subject',
+    kind: 'station',
     stationId: 'cs-3',
     stationNumber: 3,
-    speciesId: 'sea-cucumber',
+    mergedSpeciesId: 'sea-cucumber',
   },
 ] as const;
 
 export const DIVE_FIELD_TASK_COUNT = DIVE_FIELD_TASKS.length;
 
 export const REQUIRED_DIVE_SPECIES_IDS = DIVE_FIELD_TASKS.flatMap((task) =>
-  task.kind === 'subject' ? [task.speciesId] : [],
+  task.kind === 'subject'
+    ? [task.speciesId]
+    : task.mergedSpeciesId === undefined
+      ? []
+      : [task.mergedSpeciesId],
 );
 
 export function getDiveFieldTask(index: number): DiveFieldTask | null {
@@ -58,7 +55,10 @@ export function getTaskIndexForStation(stationId: string): number {
 
 export function getRequiredSpeciesForStation(stationId: string): string | null {
   const task = DIVE_FIELD_TASKS.find(
-    (candidate) => candidate.kind === 'subject' && candidate.stationId === stationId,
+    (candidate) =>
+      candidate.stationId === stationId &&
+      (candidate.kind === 'subject' || candidate.mergedSpeciesId !== undefined),
   );
-  return task?.kind === 'subject' ? task.speciesId : null;
+  if (task === undefined) return null;
+  return task.kind === 'subject' ? task.speciesId : (task.mergedSpeciesId ?? null);
 }

@@ -8,9 +8,13 @@ export interface NarrationCallbacks {
   /** Distinguishes separate visits to the same automatically narrated screen. */
   readonly automaticKey?: string;
   readonly onStart?: () => void;
+  /** Normalized playback position used to keep sentence highlights in sync. */
+  readonly onProgress?: (progress: number) => void;
   readonly onComplete?: () => void;
   readonly onError?: () => void;
   readonly onStop?: () => void;
+  /** Completes the current narrated page when the player confirms a skip. */
+  readonly onSkip?: () => void;
 }
 
 const LANGUAGE_TAGS: Readonly<Record<NarrationVoice, string>> = {
@@ -23,6 +27,7 @@ class NarrationService {
   private currentAudio: HTMLAudioElement | null = null;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
   private currentStopCallback: (() => void) | null = null;
+  private currentSkipCallback: (() => void) | null = null;
   private readonly automaticStarts = new Set<string>();
   private pendingGestureCleanup: (() => void) | null = null;
   private readonly preloadedAudio = new Map<string, HTMLAudioElement>();
@@ -62,6 +67,7 @@ class NarrationService {
     const wasPlaying = this.isPlaying();
     const onStop = this.currentStopCallback;
     this.currentStopCallback = null;
+    this.currentSkipCallback = null;
     this.pendingGestureCleanup?.();
     this.pendingGestureCleanup = null;
     if (this.currentAudio !== null) {
@@ -78,6 +84,15 @@ class NarrationService {
     if (wasPlaying) this.notifyPlaybackChange();
   }
 
+  /** Stop playback and run the same page-level completion path as a natural ending. */
+  skip(): void {
+    if (!this.isPlaying()) return;
+    const onSkip = this.currentSkipCallback;
+    this.currentSkipCallback = null;
+    this.stop();
+    onSkip?.();
+  }
+
   isPlaying(): boolean {
     return this.currentAudio !== null || this.currentUtterance !== null;
   }
@@ -86,6 +101,10 @@ class NarrationService {
     this.playbackListeners.add(listener);
     listener(this.isPlaying());
     return () => this.playbackListeners.delete(listener);
+  }
+
+  getTranscript(cue: NarrationCueId): string {
+    return narrationCues[cue][experiencePreferences.getVoice()];
   }
 
   private playRecordedAudio(
@@ -111,6 +130,7 @@ class NarrationService {
       if (this.currentAudio === audio) {
         this.currentAudio = null;
         this.currentStopCallback = null;
+        this.currentSkipCallback = null;
         this.notifyPlaybackChange();
       }
       if (success) callbacks.onComplete?.();
@@ -123,9 +143,14 @@ class NarrationService {
         started = true;
         if (callbacks.automatic === true) this.automaticStarts.add(automaticKey);
         callbacks.onStart?.();
+        callbacks.onProgress?.(0);
       },
       { once: true },
     );
+    audio.addEventListener('timeupdate', () => {
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+      callbacks.onProgress?.(Math.min(1, Math.max(0, audio.currentTime / audio.duration)));
+    });
     audio.addEventListener('ended', () => finish(true), { once: true });
     audio.addEventListener(
       'error',
@@ -133,6 +158,7 @@ class NarrationService {
         if (this.currentAudio === audio) {
           this.currentAudio = null;
           this.currentStopCallback = null;
+          this.currentSkipCallback = null;
           this.notifyPlaybackChange();
         }
         if (!this.playSpeechFallback(cue, voice, callbacks, started)) finish(false);
@@ -141,6 +167,7 @@ class NarrationService {
     );
     this.currentAudio = audio;
     this.currentStopCallback = callbacks.onStop ?? null;
+    this.currentSkipCallback = callbacks.onSkip ?? callbacks.onComplete ?? null;
     this.notifyPlaybackChange();
     const queueGestureRetry = (): void => {
       if (typeof window === 'undefined' || finished || this.currentAudio !== audio) {
@@ -197,15 +224,22 @@ class NarrationService {
     if (matchingVoice !== undefined) utterance.voice = matchingVoice;
     this.currentUtterance = utterance;
     this.currentStopCallback = callbacks.onStop ?? null;
+    this.currentSkipCallback = callbacks.onSkip ?? callbacks.onComplete ?? null;
     this.notifyPlaybackChange();
     utterance.onstart = () => {
       if (callbacks.automatic === true) this.automaticStarts.add(automaticKey);
       if (!alreadyStarted) callbacks.onStart?.();
+      callbacks.onProgress?.(0);
+    };
+    utterance.onboundary = (event) => {
+      if (utterance.text.length === 0) return;
+      callbacks.onProgress?.(Math.min(1, Math.max(0, event.charIndex / utterance.text.length)));
     };
     utterance.onend = () => {
       if (this.currentUtterance !== utterance) return;
       this.currentUtterance = null;
       this.currentStopCallback = null;
+      this.currentSkipCallback = null;
       this.notifyPlaybackChange();
       callbacks.onComplete?.();
     };
@@ -213,6 +247,7 @@ class NarrationService {
       if (this.currentUtterance !== utterance) return;
       this.currentUtterance = null;
       this.currentStopCallback = null;
+      this.currentSkipCallback = null;
       this.notifyPlaybackChange();
       callbacks.onError?.();
     };
@@ -224,7 +259,16 @@ class NarrationService {
 
   private audioUrl(cue: NarrationCueId, voice: NarrationVoice): string {
     const base = typeof document === 'undefined' ? './' : document.baseURI;
-    return new URL(`audio/narration/${voice}/${cue}.mp3`, base).href;
+    const transcript = narrationCues[cue][voice];
+    let hash = 2166136261;
+    for (let index = 0; index < transcript.length; index += 1) {
+      hash ^= transcript.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    const revision = (hash >>> 0).toString(36);
+    const url = new URL(`audio/narration/${voice}/${cue}.mp3`, base);
+    url.searchParams.set('v', revision);
+    return url.href;
   }
 
   private notifyPlaybackChange(): void {

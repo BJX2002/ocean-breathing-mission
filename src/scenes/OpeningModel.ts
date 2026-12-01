@@ -1,7 +1,7 @@
 import type { NarrationVoice } from '../state/ExperiencePreferences';
 
 export type OpeningVoice = NarrationVoice;
-export type OpeningStage = 'op01' | 'photoReview' | 'photoConclusion' | 'op02';
+export type OpeningStage = 'op01' | 'doCause' | 'photoReview' | 'photoConclusion' | 'op02';
 export type OpeningVideoProfile = 'desktop' | 'tablet';
 
 /** UI language and narration are deliberately independent choices. */
@@ -24,7 +24,8 @@ export function getOpeningVideoFile(
 }
 
 export function nextOpeningStage(stage: OpeningStage): OpeningStage | 'dive' {
-  if (stage === 'op01') return 'photoReview';
+  if (stage === 'op01') return 'doCause';
+  if (stage === 'doCause') return 'photoReview';
   if (stage === 'photoReview') return 'photoConclusion';
   if (stage === 'photoConclusion') return 'op02';
   return 'dive';

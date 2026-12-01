@@ -35,6 +35,7 @@ export const SceneKeys = {
   Opening: 'OpeningScene',
   Dive: 'DiveScene',
   Chapter2Lab: 'Chapter2LabScene',
+  MonitoringMethodPrototype: 'MonitoringMethodPrototypeScene',
 } as const;
 
 export type SceneKey = (typeof SceneKeys)[keyof typeof SceneKeys];

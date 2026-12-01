@@ -12,7 +12,7 @@ describe('chapter selection reliability and requested UI polish', () => {
     expect(menu).toContain('if (this.chapterTransitionStarted) return;');
     expect(menu).toContain('this.input.enabled = false;');
     expect(menu).toContain('this.time.delayedCall(0, () => {');
-    expect(lab).toContain('init(): void');
+    expect(lab).toContain("init(data?: { entryScreen?: 'comparison' | 'summary' }): void");
     expect(lab).toContain('this.modalRoot = null;');
     expect(lab).toContain('this.zones.length = 0;');
     expect(lab).toContain('this.input.enabled = true;');
@@ -32,11 +32,13 @@ describe('chapter selection reliability and requested UI polish', () => {
     expect(lab).toContain('.rectangle(600, 318, 270, 48');
     expect(lab).not.toContain('pulseText(equipmentTitle);');
     expect(lab).not.toContain('pulseText(goalsTitle);');
-    expect(lab).toContain('pulseGuide(equipmentGuide);');
-    expect(lab).toContain('pulseGuide(goalGuide);');
+    expect(lab).not.toContain('pulseGuide(equipmentGuide);');
+    expect(lab).not.toContain('pulseGuide(goalGuide);');
+    expect(lab).toContain('createNarrationTextSequence(');
+    expect(lab).toContain('onProgress: (progress) => introTextMarker?.setProgress(progress)');
     expect(lab).toContain('.rectangle(318, 318, 292, 58');
     expect(lab).toContain("this.addModalButton(root, 440, 836, 250, i18n.t('common.backStep')");
-    expect(lab).toContain('{ x: 960, y: 565, width: 1260, height: 410 }');
+    expect(lab).toContain('{ x: 960, y: 488, width: 1260, height: 625 }');
     expect(lab).toContain("new URL('audio/sfx/budget-alarm.mp3', document.baseURI)");
     expect(lab).toContain('webkitAudioContext');
   });
@@ -64,14 +66,17 @@ describe('chapter selection reliability and requested UI polish', () => {
     );
     expect(zh).toContain('"report.compareNeedEvidence": "不能。這只是線索，\\n還要收集更多證據。"');
     expect(zh).toContain(
-      '"lab.finalQuizSensorA": "可組成多點連續監測網，\\n並以紫外光抑制附著、替換薄膜"',
+      '"lab.finalQuizSensorA": "比較其他地點和深度，\\n持續記錄並檢查感測膜。"',
     );
   });
 
   it('balances the sensing-film description without leaving an orphan period', () => {
     const zh = read('src/i18n/zh-Hant.json');
     expect(zh).toContain(
-      '"lab.compareSensorMethodBody": "可組成多點連續監測網\\n紫外光抑制生物附著\\n感測薄膜可以替換"',
+      '"lab.compareSensorMethodBody": "多個地點、多個深度、連續記錄。"',
+    );
+    expect(zh).toContain(
+      '"lab.compareSensorMethodTag": "紫外光有助抑制附著 · 感測薄膜可替換"',
     );
   });
 });

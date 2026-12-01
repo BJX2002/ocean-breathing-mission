@@ -8,69 +8,42 @@ function section(source: string, start: string, end: string): string {
   return source.slice(from, to);
 }
 
-describe('Chapter 1 evidence-room flow', () => {
+describe('streamlined Chapter 1 evidence-room flow', () => {
   const source = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
 
-  it('restores the then-and-now comparison before the food-chain activities', () => {
-    const evidenceRoom = section(
+  it('opens the then-and-now comparison directly after the two-stop field survey', () => {
+    const completion = section(
       source,
       'private completeChapter1(): void',
       'private showPastPresentComparison(): void',
     );
-
-    expect(evidenceRoom).toContain('new FoodWebPuzzle(this');
-    expect(evidenceRoom).toContain("'blue-damselfish'");
-    expect(evidenceRoom).not.toContain("'sea-cucumber'");
-    expect(evidenceRoom).not.toContain("'tube-sponge'");
-    expect(evidenceRoom).toContain('this.showPastPresentComparison()');
-    expect(evidenceRoom).not.toContain('this.showFoodChainLesson()');
-    expect(
-      section(source, 'private showPastPresentComparison(): void', 'private createTodayPhotoCard('),
-    ).toContain('this.showFoodChainLesson()');
-    expect(evidenceRoom).not.toContain("i18n.t('report.subtitle')");
-    expect(evidenceRoom).not.toContain("i18n.t('report.callout')");
-    expect(evidenceRoom).not.toContain("i18n.t('report.qualified')");
+    expect(completion).toContain('this.showPastPresentComparison()');
+    expect(completion).not.toContain('FoodWebPuzzle');
   });
 
-  it('unlocks the single continue action only after sorting all cards', () => {
-    const evidenceRoom = section(
+  it('moves from the photo comparison directly to the DO explanation', () => {
+    const comparison = section(
       source,
-      'private completeChapter1(): void',
       'private showPastPresentComparison(): void',
+      'private createTodayPhotoCard(',
     );
-
-    expect(evidenceRoom).toContain('if (!foodWebComplete)');
-    expect(evidenceRoom).toContain(".setText(i18n.t('report.followBreathingClue'))");
-    expect(evidenceRoom).toContain('this.showDoQuestion()');
+    expect(comparison).toContain('this.showDoBridge()');
+    expect(comparison).not.toContain('this.showDoQuestion()');
+    expect(comparison).not.toContain('showFoodChainLesson');
+    expect(source).not.toContain('private showFoodChainLesson(): void');
   });
 
-  it('renders one habitat board and removes the outer card frame after placement', () => {
-    const puzzle = readFileSync(`${process.cwd()}/src/ui/FoodWebPuzzle.ts`, 'utf8');
-
-    expect(puzzle).toContain('One continuous habitat illustration');
-    expect(puzzle).toContain('habitat.fillGradientStyle');
-    expect(puzzle).toContain('if (!placed) {');
-    expect(puzzle).toContain('placed ? 0.94 : 1');
-    expect(puzzle).toContain('private reflowRemainingCards(): void');
-    expect(puzzle).toContain('this.cards.filter((card) => !card.placed)');
+  it('uses only the two retained locations in the today-photo gallery', () => {
+    expect(source).toContain("['station-1', 'station-3'].forEach");
+    expect(source).toContain('const complete = viewedStations.size === 2;');
+    expect(source).toContain('if (viewedStations.size < 2)');
   });
 
-  it('uses the full evidence panel for large readable food-web targets and cards', () => {
-    const evidenceRoom = section(
-      source,
-      'private completeChapter1(): void',
-      'private showPastPresentComparison(): void',
-    );
-    const puzzle = readFileSync(`${process.cwd()}/src/ui/FoodWebPuzzle.ts`, 'utf8');
-
-    expect(evidenceRoom).toContain('const panelHeight = 830;');
-    expect(evidenceRoom).toContain('height: 690');
-    expect(evidenceRoom).toContain('top + 760');
-    expect(puzzle).toContain('const FOOD_WEB_CARD_WIDTH = 252;');
-    expect(puzzle).toContain('const zoneHeight = 350;');
-    expect(puzzle).toContain("fontSize: '40px'");
-    expect(puzzle).toContain("fontSize: '27px'");
-    expect(puzzle).toContain("fontSize: '28px'");
-    expect(puzzle).toContain("fontSize: '22px'");
+  it('keeps the quick recap to three non-food-chain questions', () => {
+    const recap = section(source, 'private showChapter1Recap(): void', 'showDoQuestion(): void');
+    expect(recap).toContain("question: 'report.recap.q1'");
+    expect(recap).toContain("question: 'report.recap.q2'");
+    expect(recap).toContain("question: 'report.recap.q3'");
+    expect(recap).not.toContain("question: 'report.recap.q4'");
   });
 });

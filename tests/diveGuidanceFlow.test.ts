@@ -128,12 +128,13 @@ describe('Chapter 1 guidance flow', () => {
     const recap = section(
       source,
       'private showChapter1Recap(): void',
-      'private showDoQuestion(): void',
+      'showDoQuestion(): void',
     );
 
     expect(recap).toContain('let transitioning = false;');
     expect(recap).toContain('if (transitioning) return;');
-    expect(recap).toContain("correctFeedback: 'report.recapFoodWebOutcome'");
+    expect(recap).not.toContain("question: 'report.recap.q4'");
+    expect(recap).toContain("question: 'report.recap.q3'");
     expect(recap).toContain('const feedbackKey =');
     expect(recap).toContain('.setText(i18n.t(feedbackKey))');
     expect(recap).toContain('${index + 1}/${questions.length}');

@@ -53,7 +53,13 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start(SceneKeys.Opening, { startWithNarration: true });
       return;
     }
+    if (gameState.debugMode && requestedScreen === 'method-animation') {
+      gameState.selectedChapter = 2;
+      this.scene.start(SceneKeys.MonitoringMethodPrototype);
+      return;
+    }
     const chapter1DebugScreens = new Set([
+      'chapter-bridge',
       'dive',
       'briefing',
       'recap',
@@ -62,14 +68,12 @@ export class MenuScene extends Phaser.Scene {
       'report',
       'food-chain',
       'food-lesson',
-      'fish-oxygen',
       'do',
       'viewfinder1',
       'viewfinder2',
       'viewfinder3',
       'subject-viewfinder1',
       'subject-viewfinder2',
-      'subject-viewfinder3',
     ]);
     if (
       gameState.debugMode &&

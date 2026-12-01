@@ -8,7 +8,7 @@ export type NarrationSpeed = 0.85 | 1 | 1.2;
  */
 class ExperiencePreferences {
   private voice: NarrationVoice = 'can';
-  private narrationSpeed: NarrationSpeed = 1;
+  private narrationSpeed: NarrationSpeed = 1.2;
   private configured = false;
 
   getVoice(): NarrationVoice {

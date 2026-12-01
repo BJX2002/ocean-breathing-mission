@@ -142,6 +142,16 @@ export const CHAPTER2_ART_MANIFEST: readonly ArtAsset[] = [
     key: 'chapter2-do-sensor-product',
     url: runtimeImage('chapter2/do-sensor-product-v2'),
   },
+  {
+    type: 'image',
+    key: 'chapter2-method-boat-sampling',
+    url: 'assets/chapter2/methods/boat-sampling.png',
+  },
+  {
+    type: 'image',
+    key: 'chapter2-method-traditional-fixed-probe',
+    url: 'assets/chapter2/methods/traditional-fixed-probe.png',
+  },
   ...CHAPTER2_SCIENTIST_FRAME_KEYS.map((key, frameIndex): ArtAsset => {
     const sourceFrame = [0, 8, 20, 26][frameIndex] ?? 0;
     return {

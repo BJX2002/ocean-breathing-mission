@@ -6,6 +6,7 @@ import { MenuScene } from '../scenes/MenuScene';
 import { OpeningScene } from '../scenes/OpeningScene';
 import { DiveScene } from '../scenes/DiveScene';
 import { Chapter2LabScene } from '../scenes/Chapter2LabScene';
+import { MonitoringMethodPrototypeScene } from '../scenes/MonitoringMethodPrototypeScene';
 
 /**
  * Build the responsive Phaser game configuration.
@@ -34,6 +35,14 @@ export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameCon
       pixelArt: false,
       antialias: true,
     },
-    scene: [BootScene, PreloadScene, MenuScene, OpeningScene, DiveScene, Chapter2LabScene],
+    scene: [
+      BootScene,
+      PreloadScene,
+      MenuScene,
+      OpeningScene,
+      DiveScene,
+      Chapter2LabScene,
+      MonitoringMethodPrototypeScene,
+    ],
   };
 }

@@ -37,26 +37,27 @@ describe('Chapter 1 photo-target consistency', () => {
     if (map === undefined) return;
 
     for (const task of DIVE_FIELD_TASKS) {
-      if (task.kind !== 'subject') continue;
+      const speciesId = task.kind === 'subject' ? task.speciesId : task.mergedSpeciesId;
+      if (speciesId === undefined) continue;
       const station = map.cameraStations.find((entry) => entry.id === task.stationId);
-      const subject = map.subjects.find((entry) => entry.speciesId === task.speciesId);
+      const subject = map.subjects.find((entry) => entry.speciesId === speciesId);
       expect(station, task.stationId).toBeDefined();
-      expect(subject, task.speciesId).toBeDefined();
+      expect(subject, speciesId).toBeDefined();
       if (station === undefined || subject === undefined) continue;
 
       expect(
         Math.hypot(subject.x - station.x, subject.y - station.y),
-        `${task.speciesId} should be close enough to photograph after ${task.stationId}`,
+        `${speciesId} should be close enough to photograph after ${task.stationId}`,
       ).toBeLessThanOrEqual(128);
     }
   });
 
-  it('keeps the mission data aligned with the three-organism runtime goal', () => {
+  it('keeps the mission data aligned with the two-organism runtime goal', () => {
     const mission = missions.find((entry) => entry.id === 'm1-first-dive');
     const objective = mission?.objectives.find((entry) => entry.id === 'photograph-organisms');
 
-    expect(objective?.textEn).toContain('three');
-    expect(objective?.textZh).toContain('三種');
+    expect(objective?.textEn).toContain('two');
+    expect(objective?.textZh).toContain('兩種');
   });
 
   it('anchors benthic art, guidance and interaction to one seabed position', () => {

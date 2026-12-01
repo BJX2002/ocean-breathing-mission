@@ -13,9 +13,10 @@ describe('Chapter 1 archive typography', () => {
     expect(openingSource).toContain('const height = 700;');
   });
 
-  it('spaces the three enlarged archive tabs so they cannot overlap', () => {
-    expect(openingSource).toContain('const tabX = 430;');
-    expect(openingSource).toContain('tabX + index * 330');
+  it('spaces the two enlarged archive tabs so they cannot overlap', () => {
+    expect(openingSource).toContain("const PHOTO_KEYS = ['cs-1', 'cs-3'] as const;");
+    expect(openingSource).toContain('const tabX = 560;');
+    expect(openingSource).toContain('tabX + index * 520');
     expect(openingSource).toContain('tab.setFontSize(24).setPadding(26, 14, 26, 14)');
   });
 
@@ -35,7 +36,7 @@ describe('Chapter 1 archive typography', () => {
     expect(openingSource).toContain('const top = 220;');
   });
 
-  it('refreshes the final archive page immediately after the third clue is found', () => {
+  it('refreshes the final archive page immediately after the second clue is found', () => {
     expect(openingSource).toContain('private areAllPhotoLocationsReviewed(): boolean');
     expect(openingSource).toMatch(
       /this\.photoIndex === PHOTO_KEYS\.length - 1[\s\S]*?this\.areAllPhotoLocationsReviewed\(\)[\s\S]*?delayedCall\(0, \(\) => \{[\s\S]*?this\.renderStage\(\)/,
