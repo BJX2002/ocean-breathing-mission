@@ -2188,7 +2188,10 @@ export class DiveScene extends Phaser.Scene {
             continueButton.root.setVisible(true).setActive(true);
             return;
           }
+          let advanced = false;
           const advance = (): void => {
+            if (advanced) return;
+            advanced = true;
             index += 1;
             render();
           };
@@ -4457,10 +4460,9 @@ export class DiveScene extends Phaser.Scene {
         stopPulse();
         options.onError?.();
       },
-      onStop: () => {
-        stopPulse();
-        options.onError?.();
-      },
+      // Cancellation only clears presentation. skip() invokes completion separately;
+      // treating stop as an error would advance a recap question twice.
+      onStop: stopPulse,
     });
     if (!accepted) stopPulse();
     return accepted;
