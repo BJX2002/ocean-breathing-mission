@@ -91,8 +91,8 @@ describe('teaching-flow copy', () => {
   it('defines DO before the Chapter 2 first action', () => {
     expect(zhHant['lab.introBody']).toMatch(/DO.*氧氣/);
     expect(en['lab.introBody']).toMatch(/DO.*oxygen/i);
-    expect(zhHant['lab.introStart']).toContain('第一步');
-    expect(en['lab.introStart']).toContain('FIRST STEP');
+    expect(zhHant['lab.introStart']).toContain('開始實驗');
+    expect(en['lab.introStart']).toContain('start the experiment');
   });
 
   it('auto-plays the DO bridge once without blocking progress and offers replay', () => {

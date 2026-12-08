@@ -35,7 +35,7 @@ import {
   type NarrationHighlightSequence,
 } from '../ui/NarrationHighlight';
 
-type LabZoneId = 'evidence' | 'workbench' | 'console';
+type LabZoneId = 'workbench' | 'console';
 
 interface LabZoneView {
   readonly id: LabZoneId;
@@ -49,7 +49,6 @@ interface LabZoneView {
 
 const FLOOR_Y = 962;
 const WALK_SPEED = 330;
-const EVIDENCE_NEUTRAL_COLOR = 0x7895a0;
 
 /**
  * Chapter 2 vertical slice: walk through the vessel lab, interpret Chapter 1
@@ -63,7 +62,6 @@ export class Chapter2LabScene extends Phaser.Scene {
   private targetX: number | null = null;
   private pendingInteractionZoneId: LabZoneId | null = null;
   private modalRoot: Phaser.GameObjects.Container | null = null;
-  private evidenceReviewed = false;
   private sensorUnlocked = false;
   private consoleVisited = false;
   private readonly zones: LabZoneView[] = [];
@@ -103,7 +101,6 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.speechBubble = null;
     this.toast = null;
     this.toastTimer = null;
-    this.evidenceReviewed = false;
     this.sensorUnlocked = false;
     this.consoleVisited = false;
     this.monitoringComparisonComplete = false;
@@ -124,7 +121,6 @@ export class Chapter2LabScene extends Phaser.Scene {
     queueSceneArt(this, CHAPTER2_ART_MANIFEST);
     narrationService.preload([
       'lab-intro-guide',
-      'lab-evidence-guide',
       'lab-experiment-guide',
       'lab-sensor-unlock-guide',
       'lab-final-quiz-1',
@@ -184,29 +180,25 @@ export class Chapter2LabScene extends Phaser.Scene {
       if (requested === 'lab-intro') return;
       this.closeModal();
       if (requested === 'evidence') {
-        this.showEvidenceModal();
+        this.showProductHandoff();
         return;
       }
       if (requested === 'experiment') {
-        this.evidenceReviewed = true;
         this.showExperimentModal();
         return;
       }
       if (requested === 'unlock') {
-        this.evidenceReviewed = true;
         this.sensorUnlocked = true;
         this.showUnlockModal();
         return;
       }
       if (requested === 'deployment') {
-        this.evidenceReviewed = true;
         this.sensorUnlocked = true;
         this.monitoringComparisonComplete = true;
         this.showDeploymentModal();
         return;
       }
       if (requested === 'comparison') {
-        this.evidenceReviewed = true;
         this.sensorUnlocked = true;
         this.showMonitoringComparisonModal();
         return;
@@ -345,11 +337,11 @@ export class Chapter2LabScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(20);
 
-    [0, 1, 2].forEach((index) => {
+    [0, 1].forEach((index) => {
       const x = GAME_WIDTH - 330 + index * 38;
       const dot = this.add.circle(x, 89, 8, 0x4d6873, 1).setDepth(21);
       this.progressDots.push(dot);
-      if (index < 2) this.add.rectangle(x + 19, 89, 22, 2, 0x4d6873, 0.65).setDepth(20);
+      if (index < 1) this.add.rectangle(x + 19, 89, 22, 2, 0x4d6873, 0.65).setDepth(20);
     });
 
     this.add
@@ -378,7 +370,6 @@ export class Chapter2LabScene extends Phaser.Scene {
 
   private createInteractionZones(): void {
     const definitions: ReadonlyArray<readonly [LabZoneId, number, number, string]> = [
-      ['evidence', 300, 574, 'lab.zoneEvidence'],
       ['workbench', 960, 568, 'lab.zoneWorkbench'],
       ['console', 1590, 540, 'lab.zoneConsole'],
     ];
@@ -451,14 +442,6 @@ export class Chapter2LabScene extends Phaser.Scene {
     color: number,
   ): void {
     graphics.clear().lineStyle(4, color, 1).fillStyle(color, 0.18);
-    if (zoneId === 'evidence') {
-      graphics.fillRoundedRect(-30, -23, 60, 46, 5);
-      graphics.strokeRoundedRect(-30, -23, 60, 46, 5);
-      graphics.strokeCircle(0, 0, 12);
-      graphics.lineBetween(-18, -30, 4, -30);
-      graphics.lineBetween(-10, 22, 16, 5);
-      return;
-    }
     if (zoneId === 'workbench') {
       graphics.strokeCircle(0, 0, 23);
       graphics.fillCircle(0, 0, 9);
@@ -475,89 +458,19 @@ export class Chapter2LabScene extends Phaser.Scene {
     graphics.lineBetween(-34, 30, 34, 30);
   }
 
-  private drawEvidenceGlyph(
-    graphics: Phaser.GameObjects.Graphics,
-    dimension: 'time' | 'location' | 'depth',
-    color: number,
-    scale = 1,
-  ): void {
-    graphics
-      .clear()
-      .lineStyle(4 * scale, color, 1)
-      .fillStyle(color, 0.18);
-    if (dimension === 'time') {
-      graphics.strokeCircle(0, 0, 27 * scale);
-      graphics.lineBetween(0, 0, 0, -16 * scale);
-      graphics.lineBetween(0, 0, 14 * scale, 8 * scale);
-      graphics.fillCircle(0, 0, 4 * scale);
-      return;
-    }
-    if (dimension === 'location') {
-      graphics.strokeCircle(-24 * scale, 12 * scale, 9 * scale);
-      graphics.strokeCircle(0, -18 * scale, 9 * scale);
-      graphics.strokeCircle(24 * scale, 12 * scale, 9 * scale);
-      graphics.lineBetween(-16 * scale, 6 * scale, -5 * scale, -12 * scale);
-      graphics.lineBetween(6 * scale, -12 * scale, 17 * scale, 6 * scale);
-      graphics.lineBetween(-15 * scale, 12 * scale, 15 * scale, 12 * scale);
-      return;
-    }
-    graphics.lineBetween(0, -31 * scale, 0, 31 * scale);
-    graphics.lineBetween(-16 * scale, -22 * scale, 16 * scale, -22 * scale);
-    graphics.lineBetween(-12 * scale, 0, 12 * scale, 0);
-    graphics.lineBetween(-8 * scale, 22 * scale, 8 * scale, 22 * scale);
-    graphics.fillTriangle(-6 * scale, 31 * scale, 6 * scale, 31 * scale, 0, 41 * scale);
-  }
-
-  /** Draws what the old record actually contains, not the missing monitoring dimension. */
-  private drawObservedEvidenceGlyph(
-    graphics: Phaser.GameObjects.Graphics,
-    dimension: 'time' | 'location' | 'depth',
-    color: number,
-    scale = 1,
-  ): void {
-    graphics
-      .clear()
-      .lineStyle(4 * scale, color, 1)
-      .fillStyle(color, 0.2);
-    if (dimension === 'time') {
-      graphics.lineBetween(-42 * scale, 26 * scale, 42 * scale, 26 * scale);
-      graphics.lineBetween(-42 * scale, -28 * scale, -42 * scale, 26 * scale);
-      graphics.fillCircle(6 * scale, -2 * scale, 9 * scale);
-      graphics.strokeCircle(6 * scale, -2 * scale, 14 * scale);
-      return;
-    }
-    if (dimension === 'location') {
-      graphics.strokeRoundedRect(-42 * scale, -30 * scale, 84 * scale, 60 * scale, 8 * scale);
-      graphics.strokeCircle(0, -5 * scale, 11 * scale);
-      graphics.fillCircle(0, -5 * scale, 5 * scale);
-      graphics.lineBetween(0, 6 * scale, 0, 24 * scale);
-      return;
-    }
-    graphics.strokeRoundedRect(-34 * scale, -34 * scale, 68 * scale, 68 * scale, 7 * scale);
-    graphics.fillRect(-30 * scale, -28 * scale, 60 * scale, 18 * scale);
-    graphics.lineBetween(-24 * scale, -3 * scale, 24 * scale, -3 * scale);
-    graphics.fillCircle(0, -19 * scale, 6 * scale);
-  }
-
   private updateScientistBubble(zoneId: LabZoneId | null): void {
     this.speechBubble?.destroy(true);
     this.speechBubble = null;
     if (zoneId === null) return;
 
     const key =
-      zoneId === 'evidence'
-        ? this.evidenceReviewed
-          ? 'lab.bubbleEvidenceDone'
-          : 'lab.bubbleEvidence'
-        : zoneId === 'workbench'
-          ? !this.evidenceReviewed
-            ? 'lab.bubbleWorkbenchLocked'
-            : this.sensorUnlocked
-              ? 'lab.bubbleWorkbenchDone'
-              : 'lab.bubbleWorkbench'
-          : !this.sensorUnlocked
-            ? 'lab.bubbleConsoleLocked'
-            : 'lab.bubbleConsole';
+      zoneId === 'workbench'
+        ? this.sensorUnlocked
+          ? 'lab.bubbleWorkbenchDone'
+          : 'lab.bubbleWorkbench'
+        : !this.sensorUnlocked
+          ? 'lab.bubbleConsoleLocked'
+          : 'lab.bubbleConsole';
     const zone = this.zones.find((candidate) => candidate.id === zoneId);
     if (zone === undefined) return;
     const width = 500;
@@ -657,10 +570,6 @@ export class Chapter2LabScene extends Phaser.Scene {
       return;
     }
 
-    if (zone.id === 'workbench' && !this.evidenceReviewed) {
-      this.showToast(i18n.t('lab.lockedEvidenceFirst'));
-      return;
-    }
     if (zone.id === 'console' && !this.sensorUnlocked) {
       this.showToast(i18n.t('lab.lockedWorkbenchFirst'));
       return;
@@ -669,10 +578,6 @@ export class Chapter2LabScene extends Phaser.Scene {
   }
 
   private openLabZone(zoneId: LabZoneId): void {
-    if (zoneId === 'evidence') {
-      this.showEvidenceModal();
-      return;
-    }
     if (zoneId === 'workbench') {
       if (this.sensorUnlocked) this.showUnlockModal();
       else this.showExperimentModal();
@@ -682,24 +587,20 @@ export class Chapter2LabScene extends Phaser.Scene {
   }
 
   private refreshZoneStates(): void {
-    const completed =
-      Number(this.evidenceReviewed) + Number(this.sensorUnlocked) + Number(this.consoleVisited);
-    this.progress.setText(`${i18n.t('lab.progress')}  ${completed} / 3`);
+    const completed = Number(this.sensorUnlocked) + Number(this.consoleVisited);
+    this.progress.setText(`${i18n.t('lab.progress')}  ${completed} / 2`);
     this.progressDots.forEach((dot, index) => {
       dot.setFillStyle(index < completed ? 0x78dda0 : index === completed ? 0xf0c95a : 0x4d6873, 1);
-      if (index === completed && completed < 3) {
+      if (index === completed && completed < 2) {
         this.tweens.add({ targets: dot, scale: 1.28, duration: 500, yoyo: true, repeat: 1 });
       }
     });
 
     this.zones.forEach((zone) => {
       const done =
-        (zone.id === 'evidence' && this.evidenceReviewed) ||
         (zone.id === 'workbench' && this.sensorUnlocked) ||
         (zone.id === 'console' && this.consoleVisited);
-      const locked =
-        (zone.id === 'workbench' && !this.evidenceReviewed) ||
-        (zone.id === 'console' && !this.sensorUnlocked);
+      const locked = zone.id === 'console' && !this.sensorUnlocked;
       const color = done ? 0x79df97 : locked ? 0x627985 : Palette.accent;
       zone.hotspot
         .setFillStyle(done ? 0x123b35 : locked ? 0x0a202b : 0x082d3b, 0.76)
@@ -727,267 +628,12 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.updateScientistBubble(this.highlightedZoneId);
   }
 
-  private showEvidenceModal(): void {
-    const root = this.createModal(
-      i18n.t('lab.evidenceEyebrow'),
-      i18n.t('lab.evidenceTitle'),
-      i18n.t('lab.evidenceBody'),
-      1660,
-      940,
-    );
-    type EvidenceDimension = 'time' | 'location' | 'depth';
-    const cards: ReadonlyArray<readonly [EvidenceDimension, number, string, string, number]> = [
-      ['time', 460, 'lab.evidenceSampleTime', 'lab.evidenceTargetTime', 0xf0c95a],
-      ['location', 960, 'lab.evidenceSampleLocation', 'lab.evidenceTargetLocation', 0x57d4cb],
-      ['depth', 1460, 'lab.evidenceSampleDepth', 'lab.evidenceTargetDepth', 0x7aa7ff],
-    ];
-    const targets = new Map<
-      EvidenceDimension,
-      {
-        panel: Phaser.GameObjects.Rectangle;
-        text: Phaser.GameObjects.Text;
-        cardPanel: Phaser.GameObjects.Rectangle;
-        cardNumber: Phaser.GameObjects.Text;
-        observedGlyph: Phaser.GameObjects.Graphics;
-        x: number;
-        y: number;
-        roleColor: number;
-      }
-    >();
-    const matched = new Set<EvidenceDimension>(
-      this.evidenceReviewed ? ['time', 'location', 'depth'] : [],
-    );
-    const progressText = this.add
-      .text(960, 330, '', {
-        fontFamily: 'monospace',
-        fontSize: '21px',
-        color: '#f0c95a',
-      })
-      .setOrigin(0.5);
-    root.add(progressText);
-
-    cards.forEach(([dimension, x, sampleKey, targetKey, color], index) => {
-      const alreadyMatched = matched.has(dimension);
-      const visibleColor = alreadyMatched ? color : EVIDENCE_NEUTRAL_COLOR;
-      const panel = this.add
-        .rectangle(x, 510, 410, 300, 0x092736, 0.96)
-        .setStrokeStyle(alreadyMatched ? 3 : 2, visibleColor, alreadyMatched ? 0.9 : 0.52);
-      const number = this.add
-        .text(x - 168, 376, `0${index + 1}`, {
-          fontFamily: 'monospace',
-          fontSize: '18px',
-          color: Phaser.Display.Color.IntegerToColor(visibleColor).rgba,
-          fontStyle: 'bold',
-        })
-        .setAlpha(0.9);
-      const icon = this.add.graphics().setPosition(x, 423);
-      this.drawObservedEvidenceGlyph(icon, dimension, visibleColor);
-      const sample = this.add
-        .text(x, 510, i18n.t(sampleKey), {
-          fontFamily: 'sans-serif',
-          fontSize: '24px',
-          color: Palette.textLight,
-          align: 'center',
-          lineSpacing: 8,
-          wordWrap: { width: 350, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5);
-      const target = this.add
-        .rectangle(x, 616, 300, 66, 0x04151f, 0.9)
-        .setStrokeStyle(alreadyMatched ? 3 : 2, visibleColor, alreadyMatched ? 1 : 0.45);
-      const targetText = this.add
-        .text(x, 616, i18n.t(targetKey), {
-          fontFamily: 'monospace',
-          fontSize: '18px',
-          color: '#73909d',
-          align: 'center',
-        })
-        .setOrigin(0.5)
-        .setVisible(!alreadyMatched);
-      targets.set(dimension, {
-        panel: target,
-        text: targetText,
-        cardPanel: panel,
-        cardNumber: number,
-        observedGlyph: icon,
-        x,
-        y: 616,
-        roleColor: color,
-      });
-      root.add([panel, number, icon, sample, target, targetText]);
+  private showProductHandoff(): void {
+    this.targetX = 960;
+    this.modalRoot = createStoryHandoff(this, 'handoff.product', 'lab-product-handoff', () => {
+      this.modalRoot = null;
+      this.showExperimentModal();
     });
-
-    const tray = this.add
-      .rectangle(960, 788, 1220, 130, 0x041722, 0.92)
-      .setStrokeStyle(1, 0x4e7d8d, 0.48);
-    const trayLabel = this.add.text(350, 687, i18n.t('lab.evidenceTray'), {
-      fontFamily: 'monospace',
-      fontSize: '19px',
-      color: '#7fa8b7',
-    });
-    root.add([tray, trayLabel]);
-
-    const tokenDefinitions: ReadonlyArray<readonly [EvidenceDimension, number, string, number]> = [
-      ['depth', 600, 'lab.evidenceTokenDepth', 0x7aa7ff],
-      ['time', 960, 'lab.evidenceTokenTime', 0xf0c95a],
-      ['location', 1320, 'lab.evidenceTokenLocation', 0x57d4cb],
-    ];
-    const status = this.add
-      .text(960, 877, i18n.t('lab.evidenceDragHint'), {
-        fontFamily: 'sans-serif',
-        fontSize: '20px',
-        color: '#8eadb9',
-        align: 'center',
-      })
-      .setOrigin(0.5);
-    root.add(status);
-
-    const refresh = (): void => {
-      progressText.setText(
-        this.format('lab.evidenceProgress', {
-          found: String(matched.size),
-          total: String(cards.length),
-        }),
-      );
-      const complete = matched.size === cards.length;
-      recordButton?.setAlpha(complete ? 1 : 0.34);
-      if (complete) status.setText(i18n.t('lab.evidenceComplete')).setColor('#91e6a7');
-    };
-
-    const draggableTokens: Array<Phaser.GameObjects.Container> = [];
-    tokenDefinitions.forEach(([dimension, homeX, labelKey, color]) => {
-      const body = this.add
-        .rectangle(0, 0, 286, 70, 0x103b49, 0.98)
-        .setStrokeStyle(2, EVIDENCE_NEUTRAL_COLOR, 0.9);
-      const glyph = this.add.graphics().setPosition(-102, 0);
-      this.drawEvidenceGlyph(glyph, dimension, EVIDENCE_NEUTRAL_COLOR, 0.58);
-      const label = this.add
-        .text(18, 0, i18n.t(labelKey), {
-          fontFamily: 'sans-serif',
-          fontSize: '21px',
-          color: Palette.textLight,
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5);
-      const target = targets.get(dimension);
-      const startX = matched.has(dimension) && target !== undefined ? target.x : homeX;
-      const startY = matched.has(dimension) && target !== undefined ? target.y : 792;
-      const token = this.add
-        .container(startX, startY, [body, glyph, label])
-        .setSize(286, 70)
-        .setDepth(215)
-        .setData('dimension', dimension)
-        .setData('roleColor', color)
-        .setData('glyph', glyph)
-        .setData('homeX', homeX)
-        .setData('homeY', 792);
-      if (!matched.has(dimension)) {
-        token.setInteractive({ useHandCursor: true });
-        this.input.setDraggable(token);
-      } else {
-        body.setFillStyle(0x185143, 1).setStrokeStyle(3, color, 1);
-        glyph.clear();
-        this.drawEvidenceGlyph(glyph, dimension, color, 0.58);
-      }
-      draggableTokens.push(token);
-      root.add(token);
-    });
-
-    const onDrag = (
-      _pointer: Phaser.Input.Pointer,
-      gameObject: Phaser.GameObjects.GameObject,
-      dragX: number,
-      dragY: number,
-    ): void => {
-      if (draggableTokens.includes(gameObject as Phaser.GameObjects.Container)) {
-        (gameObject as Phaser.GameObjects.Container).setPosition(dragX, dragY);
-      }
-    };
-    const onDragEnd = (
-      _pointer: Phaser.Input.Pointer,
-      gameObject: Phaser.GameObjects.GameObject,
-    ): void => {
-      const token = gameObject as Phaser.GameObjects.Container;
-      if (!draggableTokens.includes(token)) return;
-      const dimension = token.getData('dimension') as EvidenceDimension;
-      const target = targets.get(dimension);
-      const closestWrongTarget = [...targets.entries()].find(
-        ([otherDimension, otherTarget]) =>
-          otherDimension !== dimension &&
-          Phaser.Math.Distance.Between(token.x, token.y, otherTarget.x, otherTarget.y) < 150,
-      );
-      if (
-        target !== undefined &&
-        Phaser.Math.Distance.Between(token.x, token.y, target.x, target.y) < 155
-      ) {
-        const roleColor = token.getData('roleColor') as number;
-        const tokenGlyph = token.getData('glyph') as Phaser.GameObjects.Graphics;
-        token.setPosition(target.x, target.y).disableInteractive();
-        (token.first as Phaser.GameObjects.Rectangle)
-          .setFillStyle(0x185143, 1)
-          .setStrokeStyle(3, roleColor, 1);
-        tokenGlyph.clear();
-        this.drawEvidenceGlyph(tokenGlyph, dimension, roleColor, 0.58);
-        target.text.setVisible(false);
-        target.panel.setFillStyle(0x17483d, 1).setStrokeStyle(3, target.roleColor, 1);
-        target.cardPanel.setStrokeStyle(3, roleColor, 0.9);
-        target.cardNumber.setColor(Phaser.Display.Color.IntegerToColor(roleColor).rgba);
-        this.drawObservedEvidenceGlyph(target.observedGlyph, dimension, roleColor);
-        matched.add(dimension);
-        status.setText(i18n.t('lab.evidenceMatched')).setColor('#91e6a7');
-        this.tweens.add({ targets: token, scale: 1.06, duration: 150, yoyo: true });
-        refresh();
-      } else {
-        if (closestWrongTarget !== undefined) {
-          status.setText(i18n.t('lab.evidenceWrong')).setColor('#ffae8f');
-        }
-        this.tweens.add({
-          targets: token,
-          x: token.getData('homeX') as number,
-          y: token.getData('homeY') as number,
-          duration: 240,
-          ease: 'Sine.Out',
-        });
-      }
-    };
-    this.input.on(Phaser.Input.Events.DRAG, onDrag);
-    this.input.on(Phaser.Input.Events.DRAG_END, onDragEnd);
-    root.once('destroy', () => {
-      this.input.off(Phaser.Input.Events.DRAG, onDrag);
-      this.input.off(Phaser.Input.Events.DRAG_END, onDragEnd);
-    });
-
-    const recordButton = this.addModalButton(
-      root,
-      1340,
-      956,
-      360,
-      i18n.t('lab.evidenceRecord'),
-      true,
-      () => {
-        if (matched.size !== cards.length) return;
-        this.evidenceReviewed = true;
-        this.closeModal();
-        this.refreshZoneStates();
-        this.targetX = 960;
-        this.modalRoot = createStoryHandoff(this, 'handoff.product', 'lab-product-handoff', () => {
-          this.modalRoot = null;
-          this.showExperimentModal();
-        });
-      },
-    );
-    this.addModalButton(root, 380, 956, 260, i18n.t('common.backStep'), false, () => {
-      this.closeModal();
-    });
-    this.addModalNarration(
-      root,
-      'lab-evidence-guide',
-      { x: 960, y: 520, width: 1540, height: 680 },
-      880,
-      956,
-      320,
-    );
-    refresh();
   }
 
   private showLabIntro(): void {
@@ -999,12 +645,11 @@ export class Chapter2LabScene extends Phaser.Scene {
       760,
     );
     const steps = [
-      ['01', 'lab.introStepEvidence'],
-      ['02', 'lab.introStepPrinciple'],
-      ['03', 'lab.introStepBudget'],
+      ['01', 'lab.introStepPrinciple'],
+      ['02', 'lab.introStepBudget'],
     ] as const;
     steps.forEach(([number, key], index) => {
-      const x = 560 + index * 400;
+      const x = 740 + index * 440;
       const card = this.add
         .rectangle(x, 570, 330, 210, 0x0b3343, 0.96)
         .setStrokeStyle(2, index === 0 ? 0xf0c95a : Palette.accent, 0.7);
@@ -1039,8 +684,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     root.add(controls);
     this.addModalButton(root, 1320, 836, 430, i18n.t('lab.introStart'), true, () => {
       this.closeModal();
-      this.targetX = 300;
-      this.pendingInteractionZoneId = 'evidence';
+      this.showProductHandoff();
     });
     this.addModalButton(root, 440, 836, 250, i18n.t('common.backStep'), false, () => {
       this.scene.start(SceneKeys.Menu, { screen: 'chapters' });

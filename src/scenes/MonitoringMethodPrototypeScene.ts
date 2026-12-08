@@ -1,27 +1,40 @@
 import Phaser from 'phaser';
+import { MonitoringSounds } from '../systems/MonitoringSounds';
+import { MonitoringInteraction } from '../systems/MonitoringInteraction';
 import { GAME_HEIGHT, GAME_WIDTH, Palette, SceneKeys } from '../config/constants';
 import { eventBus } from '../events/EventBus';
 import { CHAPTER2_ART_MANIFEST } from '../graphics/assetManifest';
 import { queueSceneArt } from '../graphics/SceneArtLoader';
 import { i18n } from '../i18n/LocaleService';
 import { narrationService, type NarrationCueId } from '../services/NarrationService';
+import {
+  createNarrationTextSequence,
+  type NarrationHighlightSequence,
+} from '../ui/NarrationHighlight';
 import { createNarrationStatusBar } from '../ui/NarrationStatusBar';
 import { createResearchSurface, ResearchButton } from '../ui/ResearchUi';
 
 type MethodIndex = 0 | 1 | 2;
 
-interface StepBox {
-  readonly panel: Phaser.GameObjects.Graphics;
-  readonly label: Phaser.GameObjects.Text;
-}
-
 const STAGE = { x: 74, y: 244, width: 850, height: 610 } as const;
+const OBSERVATION_DURATION_MS = 3000;
 const METHOD_KEYS = ['Vessel', 'Fixed', 'Sensor'] as const;
 const FIXED_PROBE_SITE_X = [STAGE.x + 480, STAGE.x + 620, STAGE.x + 760] as const;
 const FIXED_PROBE_DEPTHS = [260, 365, 485] as const;
 
 /** Three-method teaching animation shared by the Chapter 2 story and debug preview. */
 export class MonitoringMethodPrototypeScene extends Phaser.Scene {
+  private readonly feedbackSounds = new MonitoringSounds();
+  private resultCue: NarrationCueId | null = null;
+  private placing = false;
+  private deployed: Phaser.GameObjects.Rectangle[] = [];
+  private vessel: Phaser.GameObjects.Container | null = null;
+  private phaseLabel: Phaser.GameObjects.Text | null = null;
+  private guidanceButton: ResearchButton | null = null;
+  private interaction = new MonitoringInteraction();
+  private pointButtons: ResearchButton[] = [];
+  private inspectButton: ResearchButton | null = null;
+  private foulingSpots: Phaser.GameObjects.Arc[] = [];
   private methodIndex: MethodIndex = 0;
   private methodRoot: Phaser.GameObjects.Container | null = null;
   private inStory = false;
@@ -34,7 +47,6 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   private nextButton: ResearchButton | null = null;
   private readonly methodButtons: ResearchButton[] = [];
   private readonly timers: Phaser.Time.TimerEvent[] = [];
-  private stepBoxes: StepBox[] = [];
   private clockLabel: Phaser.GameObjects.Text | null = null;
   private resultLabel: Phaser.GameObjects.Text | null = null;
   private running = false;
@@ -56,7 +68,17 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
 
   preload(): void {
     queueSceneArt(this, CHAPTER2_ART_MANIFEST);
-    narrationService.preload(['lab-demo-vessel', 'lab-demo-fixed', 'lab-demo-sensor']);
+    narrationService.preload([
+      'lab-demo-vessel',
+      'lab-demo-fixed',
+      'lab-demo-sensor',
+      'lab-result-vessel',
+      'lab-result-fixed',
+      'lab-result-fixed-recorded',
+      'lab-result-cleaned',
+      'lab-result-sensor',
+      'lab-result-missing-depth',
+    ]);
   }
 
   create(): void {
@@ -70,6 +92,7 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     createNarrationStatusBar(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.clearTimers();
+      this.feedbackSounds.dispose();
       narrationService.stop();
     });
     this.showMethod(this.certificateReplay ? 2 : 0);
@@ -134,7 +157,7 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
         `${index + 1}  ${i18n.t(`lab.demo${key}Title`)}`,
         {
           tone: index === 0 ? 'primary' : 'secondary',
-          glowTone: index === 0 ? 'gold' : 'none',
+          glowTone: 'none',
           fontSize: 21,
           allowDuringNarration: false,
           onPress: () => this.showMethod(index as MethodIndex),
@@ -158,6 +181,17 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
         onPress: () => this.returnToComparison(),
       },
     );
+    const soundButton = new ResearchButton(this, 550, 1015, 230, 60, i18n.t('prototype.soundOn'), {
+      tone: 'secondary',
+      fontSize: 20,
+      allowDuringNarration: true,
+      onPress: () => {
+        this.feedbackSounds.muted = !this.feedbackSounds.muted;
+        soundButton.setText(
+          i18n.t(this.feedbackSounds.muted ? 'prototype.soundOff' : 'prototype.soundOn'),
+        );
+      },
+    });
     this.previousButton = new ResearchButton(
       this,
       1240,
@@ -171,13 +205,13 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
         onPress: () => this.showMethod(Math.max(0, this.methodIndex - 1) as MethodIndex),
       },
     );
-    this.runButton = new ResearchButton(this, 1780, 1015, 210, 84, i18n.t('lab.demoRun'), {
+    this.runButton = new ResearchButton(this, 1495, 1015, 280, 84, i18n.t('lab.demoRun'), {
       tone: 'primary',
       glowTone: 'gold',
       allowDuringNarration: true,
       onPress: () => this.runCurrentMethod(),
     });
-    this.nextButton = new ResearchButton(this, 1510, 1015, 300, 82, i18n.t('prototype.next'), {
+    this.nextButton = new ResearchButton(this, 1780, 1015, 230, 82, i18n.t('prototype.next'), {
       tone: 'secondary',
       glowTone: 'gold',
       allowDuringNarration: true,
@@ -189,15 +223,16 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   }
 
   private bindKeyboardControls(): void {
-    this.input.keyboard?.on('keydown-ONE', () => this.showMethod(0));
-    this.input.keyboard?.on('keydown-TWO', () => this.showMethod(1));
-    this.input.keyboard?.on('keydown-THREE', () => this.showMethod(2));
+    this.input.keyboard?.on('keydown-ONE', () => this.selectPoint(0));
+    this.input.keyboard?.on('keydown-TWO', () => this.selectPoint(1));
+    this.input.keyboard?.on('keydown-THREE', () => this.selectPoint(2));
     this.input.keyboard?.on('keydown-LEFT', () => {
       this.showMethod(Math.max(0, this.methodIndex - 1) as MethodIndex);
     });
     this.input.keyboard?.on('keydown-RIGHT', () => {
       this.showMethod(Math.min(2, this.methodIndex + 1) as MethodIndex);
     });
+    this.input.keyboard?.on('keydown-I', () => this.inspectResult());
     this.input.keyboard?.on('keydown-SPACE', () => this.runCurrentMethod());
   }
 
@@ -207,10 +242,19 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     if (this.inStory && index > furthest) return;
     narrationService.stop();
     this.clearTimers();
+    this.resultCue = null;
+    this.placing = false;
+    this.deployed = [];
+    this.vessel = null;
+    this.phaseLabel = null;
+    this.interaction = new MonitoringInteraction();
+    this.pointButtons = [];
+    this.inspectButton = null;
+    this.foulingSpots = [];
     this.methodIndex = index;
     this.runCompleted = false;
+    if (this.methodRoot) this.tweens.killTweensOf(this.methodRoot.getAll());
     this.methodRoot?.destroy(true);
-    this.stepBoxes = [];
     this.clockLabel = null;
     this.resultLabel = null;
     this.timeCells = [];
@@ -219,6 +263,7 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     this.methodButtons.forEach((button, buttonIndex) => {
       const active = buttonIndex === index;
       button.setTone(active ? 'primary' : 'secondary');
+      button.setText(this.methodTabLabel(buttonIndex));
       button.setEnabled(!this.inStory || buttonIndex <= furthest);
     });
     this.previousButton?.setEnabled(index > 0);
@@ -226,13 +271,134 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
       ?.setText(index === 2 && this.inStory ? i18n.t('lab.demoSummary') : i18n.t('prototype.next'))
       .setTone('secondary')
       .setEnabled(index < 2 && this.visited.has(index));
-    this.runButton?.setText(i18n.t('lab.demoRun')).setTone('primary').setEnabled(true);
+    this.runButton?.setText(i18n.t('prototype.observeNow')).setTone('primary').setEnabled(false);
 
     this.createOceanStage();
     this.createTimeBand();
     this.createStepStrip();
     this.createMethodVisual();
+    this.createPointControls();
     if (narrate) this.playMethodNarration();
+  }
+
+  private createPointControls(): void {
+    const root = this.requireMethodRoot();
+    const depths = [190, 340, 490];
+    depths.forEach((depth, index) => {
+      const x = this.methodIndex === 1 ? (FIXED_PROBE_SITE_X[index] ?? 724) : STAGE.x + 650;
+      const y =
+        this.methodIndex === 1 ? STAGE.y + (FIXED_PROBE_DEPTHS[index] ?? 485) : STAGE.y + depth;
+      const label = `${index + 1} · ${i18n.t(`prototype.point${this.methodIndex === 1 ? 'Site' : 'Depth'}${index}`)}`;
+      const button = new ResearchButton(this, x, y, this.methodIndex === 1 ? 124 : 230, 84, label, {
+        tone: 'primary',
+        glowTone: 'gold',
+        fontSize: 20,
+        onPress: () => this.selectPoint(index),
+      });
+      root.add(button.root);
+      this.pointButtons.push(button);
+    });
+    this.runButton?.setEnabled(false);
+    this.resultLabel?.setText(i18n.t(`prototype.choose${this.methodIndex}`));
+  }
+
+  private selectPoint(index: number): void {
+    if (narrationService.isPlaying()) return;
+    if (this.placing || !this.interaction.beginPlacement(index)) {
+      this.feedbackSounds.play('blocked');
+      if (!this.running && !this.runCompleted)
+        this.resultLabel?.setText(
+          i18n.t(this.placing ? 'prototype.placing' : 'prototype.alreadyPlaced'),
+        );
+      return;
+    }
+    this.feedbackSounds.play('place');
+    this.placing = true;
+    this.runButton?.setEnabled(false);
+    this.pointButtons[index]?.root.setVisible(false);
+    this.activateStep(0);
+    this.resultLabel?.setText(i18n.t('prototype.placing'));
+    this.deployAtPoint(index);
+  }
+
+  /** A click operates the device immediately; no separate selection confirmation. */
+  private deployAtPoint(index: number): void {
+    const root = this.requireMethodRoot();
+    const x = this.methodIndex === 1 ? (FIXED_PROBE_SITE_X[index] ?? 724) : STAGE.x + 650;
+    const y =
+      STAGE.y + (this.methodIndex === 1 ? (FIXED_PROBE_DEPTHS[index] ?? 485) : 190 + index * 150);
+    const top = STAGE.y + 145;
+    const device = this.add.rectangle(x, top, 28, 48, Palette.gold).setStrokeStyle(2, 0xe5fbf6);
+    root.add(device);
+    this.deployed.push(device);
+    if (this.methodIndex === 0 && !this.vessel) {
+      this.vessel = this.createResearchVessel(x - 64, STAGE.y + 88);
+      root.add(this.vessel);
+    }
+    if (this.methodIndex === 1) root.add(this.createFixedBuoy(x, STAGE.y + 112));
+    const line = this.add.graphics();
+    root.add(line);
+    this.tweens.add({
+      targets: device,
+      y,
+      duration: 750,
+      ease: 'Sine.Out',
+      onUpdate: () => {
+        line.clear().lineStyle(3, Palette.accentSoft, 0.7);
+        line.lineBetween(this.methodIndex === 2 ? STAGE.x + 550 : x, top - 20, device.x, device.y);
+      },
+      onComplete: () => {
+        if (this.methodIndex === 0) {
+          this.flashReading(x, y);
+          const record = this.add
+            .text(x + 30, y, i18n.t('prototype.sampleRecord'), {
+              fontFamily: 'sans-serif',
+              fontSize: '19px',
+              color: '#e5fbf6',
+              backgroundColor: '#103e50',
+              padding: { x: 8, y: 5 },
+            })
+            .setOrigin(0, 0.5);
+          root.add(record);
+          this.tweens.add({
+            targets: device,
+            y: top,
+            duration: 450,
+            onComplete: () => {
+              device.setVisible(false);
+              line.clear();
+              this.placementComplete();
+            },
+          });
+        } else {
+          device.setFillStyle(Palette.accentDark);
+          this.createPulse(x, y, Palette.accentSoft, 900);
+          if (this.methodIndex === 2) {
+            const packet = this.add.circle(x, y, 6, Palette.gold);
+            root.add(packet);
+            this.tweens.add({
+              targets: packet,
+              x: STAGE.x + 550,
+              y: top - 20,
+              duration: 450,
+              onComplete: () => packet.destroy(),
+            });
+          }
+          this.placementComplete();
+        }
+      },
+    });
+  }
+
+  private placementComplete(): void {
+    this.placing = false;
+    const allPlaced = this.interaction.finishPlacement();
+    this.feedbackSounds.play('success');
+    this.resultLabel?.setText(
+      `${this.interaction.points.size}/3 · ${i18n.t('prototype.placeMore')}`,
+    );
+    this.runButton?.setEnabled(true);
+    if (allPlaced) this.runCurrentMethod();
   }
 
   private createOceanStage(): void {
@@ -349,11 +515,12 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   private showTimeResult(method: MethodIndex): void {
     const results = [
       ['recorded', 'unknown', 'unknown'],
-      ['recorded', 'recorded', 'gap'],
-      ['recorded', 'recorded', 'lowOxygen'],
+      ['recorded', 'recorded', this.interaction.hasNearBedRecord ? 'gap' : 'recorded'],
+      ['recorded', 'recorded', this.interaction.hasNearBedRecord ? 'lowOxygen' : 'unknown'],
     ] as const;
     const state = results[method];
     this.timeCells.forEach((cell, index) => {
+      cell.getByName('result')?.destroy();
       const result = state?.[index] ?? 'unknown';
       cell.setAlpha(1);
       const marker = this.add
@@ -366,9 +533,20 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
           wordWrap: { width: 220, useAdvancedWrap: true },
         })
         .setOrigin(0.5);
+      marker.setName('result');
       cell.add(marker);
     });
-    this.timeResult?.setText(i18n.t(`prototype.timeResult.${METHOD_KEYS[method].toLowerCase()}`));
+    const key =
+      method === 0
+        ? 'prototype.timeResult.vessel'
+        : method === 1
+          ? this.interaction.hasNearBedRecord
+            ? 'prototype.timeResult.fixed'
+            : 'prototype.fixedNoGap'
+          : this.interaction.hasNearBedRecord
+            ? 'prototype.timeResult.sensor'
+            : 'prototype.missingDepth';
+    this.timeResult?.setText(i18n.t(key));
   }
 
   private createStepStrip(): void {
@@ -379,41 +557,40 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
       shadow: false,
     });
     root.add(stepSurface);
-    const methodKey = METHOD_KEYS[this.methodIndex];
-
-    for (let index = 0; index < 3; index += 1) {
-      const x = 1000 + index * 286;
-      const panel = this.add.graphics();
-      const label = this.add
-        .text(
-          x + 132,
-          785,
-          `${index + 1}\n${i18n.t(`prototype.${methodKey.toLowerCase()}Step${index + 1}`)}`,
-          {
-            fontFamily: 'sans-serif',
-            fontSize: '18px',
-            color: Palette.textMuted,
-            fontStyle: 'bold',
-            align: 'center',
-            wordWrap: { width: 226, useAdvancedWrap: true },
-            lineSpacing: 5,
-          },
-        )
-        .setOrigin(0.5);
-      root.add([panel, label]);
-      this.stepBoxes.push({ panel, label });
-      this.paintStep(index, false);
-    }
-    this.resultLabel = this.add
-      .text(1412, 916, i18n.t('prototype.pressRun'), {
+    this.phaseLabel = this.add
+      .text(1412, 735, i18n.t('prototype.taskTitle'), {
         fontFamily: 'sans-serif',
-        fontSize: '22px',
-        color: '#9bc1d2',
+        fontSize: '28px',
+        fontStyle: 'bold',
+        color: '#f0c95a',
         align: 'center',
-        wordWrap: { width: 820, useAdvancedWrap: true },
+        wordWrap: { width: 800, useAdvancedWrap: true },
       })
       .setOrigin(0.5);
-    root.add(this.resultLabel);
+    this.resultLabel = this.add
+      .text(1412, 800, i18n.t(`prototype.choose${this.methodIndex}`), {
+        fontFamily: 'sans-serif',
+        fontSize: '24px',
+        color: '#e5fbf6',
+        align: 'center',
+        wordWrap: { width: 800, useAdvancedWrap: true },
+      })
+      .setOrigin(0.5);
+    root.add([this.phaseLabel, this.resultLabel]);
+    this.guidanceButton = new ResearchButton(
+      this,
+      1412,
+      875,
+      340,
+      56,
+      i18n.t('prototype.replayGuide'),
+      {
+        tone: 'secondary',
+        fontSize: 20,
+        onPress: () => this.playMethodNarration(false, this.resultCue ?? undefined),
+      },
+    );
+    root.add(this.guidanceButton.root);
   }
 
   private createMethodVisual(): void {
@@ -491,6 +668,17 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     this.fitImageInside(image, 300, 300);
     root.add([plate, image]);
     this.addDepthGuides(root, STAGE.x + 650);
+    root.add(
+      this.add
+        .text(STAGE.x + 550, STAGE.y + 112, i18n.t('prototype.recordHub'), {
+          fontFamily: 'sans-serif',
+          fontSize: '19px',
+          color: '#e5fbf6',
+          backgroundColor: '#143e50',
+          padding: { x: 10, y: 6 },
+        })
+        .setOrigin(0.5),
+    );
   }
 
   /** Preserve source proportions while fitting supplied product/method photography. */
@@ -516,20 +704,31 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   }
 
   private runCurrentMethod(): void {
+    if (this.placing) {
+      this.feedbackSounds.play('blocked');
+      return;
+    }
     if (this.running || narrationService.isPlaying()) return;
     if (this.runCompleted) {
       const currentMethod = this.methodIndex;
       this.showMethod(currentMethod, false);
-      this.runCurrentMethod();
       return;
     }
+    if (!this.interaction.start()) {
+      this.feedbackSounds.play('blocked');
+      return;
+    }
+    this.pointButtons.forEach((button) => button.root.setVisible(false));
+    this.inspectButton?.root.setVisible(false);
     this.running = true;
+    this.guidanceButton?.setEnabled(false);
+    this.activateStep(1);
     this.runButton?.setText(i18n.t('lab.demoRunning')).setEnabled(false);
     this.previousButton?.setEnabled(false);
     this.nextButton?.setEnabled(false);
     this.methodButtons.forEach((button) => button.setEnabled(false));
     this.resultLabel?.setText(i18n.t('prototype.watchSteps')).setColor('#f3d777');
-    this.stepBoxes.forEach((_step, index) => this.paintStep(index, false));
+    this.activateStep(1);
     this.animateClock();
     if (this.methodIndex === 0) this.animateVessel();
     else if (this.methodIndex === 1) this.animateFixedProbe();
@@ -537,50 +736,28 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   }
 
   private animateClock(): void {
-    const counter = { hour: 0 };
-    this.tweens.add({
-      targets: counter,
-      hour: 24,
-      duration: 5200,
-      ease: 'Linear',
-      onUpdate: () => {
-        const hour = Math.min(24, Math.floor(counter.hour));
+    // Share the scene clock with result callbacks, including after background throttling.
+    for (let hour = 1; hour <= 24; hour += 1) {
+      this.schedule((OBSERVATION_DURATION_MS * hour) / 24, () => {
         this.clockLabel?.setText(`${String(hour).padStart(2, '0')}:00 / 24:00`);
-      },
-    });
+      });
+    }
   }
 
   private animateVessel(): void {
-    const root = this.requireMethodRoot();
-    const ship = this.createResearchVessel(STAGE.x + 480, STAGE.y + 145).setAlpha(0);
-    const cable = this.add
-      .rectangle(ship.x + 64, ship.y + 34, 4, 330, Palette.gold, 0.9)
-      .setOrigin(0.5, 0)
-      .setScale(1, 0);
-    const bottle = this.add
-      .rectangle(ship.x + 64, ship.y + 38, 24, 42, Palette.gold, 1)
-      .setStrokeStyle(2, 0xffffff, 0.8)
-      .setAlpha(0);
-    root.add([ship, cable, bottle]);
-    this.activateStep(0);
-    this.tweens.add({ targets: ship, alpha: 1, x: ship.x + 95, duration: 700 });
-    this.schedule(800, () => {
-      this.activateStep(1);
-      const sampleX = ship.x + 64;
-      cable.setX(sampleX);
-      bottle.setX(sampleX).setAlpha(1);
-      this.tweens.add({ targets: cable, scaleY: 1, duration: 1700, ease: 'Sine.Out' });
-      this.tweens.add({ targets: bottle, y: STAGE.y + 515, duration: 1700, ease: 'Sine.Out' });
-      [STAGE.y + 190, STAGE.y + 340, STAGE.y + 490].forEach((y, index) => {
-        this.schedule(1150 + index * 520, () => this.flashReading(STAGE.x + 650, y));
+    // Sampling already happened in response to the pupil's clicks.
+    if (this.vessel)
+      this.tweens.add({
+        targets: this.vessel,
+        x: STAGE.x + STAGE.width + 80,
+        alpha: 0,
+        duration: 1300,
       });
-    });
-    this.schedule(2950, () => {
-      this.activateStep(2);
+    this.schedule(1400, () => {
       this.showTimeResult(0);
-      this.resultLabel?.setText(i18n.t('prototype.vesselResult')).setColor('#f3d777');
+      this.activateStep(2);
     });
-    this.schedule(5400, () => this.finishRun());
+    this.schedule(OBSERVATION_DURATION_MS, () => this.finishRun());
   }
 
   /** A readable research-vessel silhouette: hull, bridge, windows, mast and sampling crane. */
@@ -634,104 +811,37 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
 
   private animateFixedProbe(): void {
     const root = this.requireMethodRoot();
-    const probes = FIXED_PROBE_SITE_X.map((x, index) =>
-      this.add
-        .rectangle(x, STAGE.y + (FIXED_PROBE_DEPTHS[index] ?? 485), 34, 68, Palette.accentSoft, 1)
-        .setStrokeStyle(3, 0xffffff, 0.8)
-        .setAlpha(0),
-    );
-    const tethers = FIXED_PROBE_SITE_X.map((x, index) =>
-      this.add
-        .rectangle(
-          x,
-          STAGE.y + 120,
-          4,
-          (FIXED_PROBE_DEPTHS[index] ?? 485) - 120,
-          Palette.accentSoft,
-          0.72,
-        )
-        .setOrigin(0.5, 0)
-        .setScale(1, 0),
-    );
-    const buoys = FIXED_PROBE_SITE_X.map((x) =>
-      this.createFixedBuoy(x, STAGE.y + 112)
-        .setAlpha(0)
-        .setScale(0.7),
-    );
-    root.add([...tethers, ...probes, ...buoys]);
-    this.activateStep(0);
-    tethers.forEach((tether, index) => {
-      this.tweens.add({
-        targets: tether,
-        scaleY: 1,
-        duration: 850,
-        delay: index * 160,
-        ease: 'Sine.Out',
-      });
-    });
-    probes.forEach((probe, index) => {
-      this.tweens.add({ targets: probe, alpha: 1, duration: 420, delay: 420 + index * 160 });
-    });
-    buoys.forEach((buoy, index) => {
-      this.tweens.add({
-        targets: buoy,
-        alpha: 1,
-        scale: 1,
-        duration: 420,
-        delay: 240 + index * 160,
-        ease: 'Back.Out',
-      });
-    });
-    this.schedule(1100, () => {
-      this.activateStep(1);
-      probes.forEach((probe) => {
-        this.createPulse(probe.x, probe.y, Palette.accentSoft, 2600);
-      });
-    });
-    this.schedule(1850, () => {
-      root.add(
-        this.add
-          .text(STAGE.x + 610, STAGE.y + 555, i18n.t('prototype.foulingLegend'), {
-            fontFamily: 'sans-serif',
-            fontSize: '21px',
-            color: '#bceca8',
-            backgroundColor: '#092633',
-            padding: { x: 12, y: 6 },
-          })
-          .setOrigin(0.5),
-      );
-    });
-    probes.forEach((probe, probeIndex) => {
+    this.deployed.forEach((probe, probeIndex) => {
+      this.createPulse(probe.x, probe.y, Palette.accentSoft, 1800);
       for (let spotIndex = 0; spotIndex < 6; spotIndex += 1) {
-        this.schedule(1850 + probeIndex * 170 + spotIndex * 150, () => {
+        this.schedule(800 + spotIndex * 120, () => {
           const spot = this.add.circle(
-            probe.x + ((spotIndex % 3) - 1) * 11,
-            probe.y - 24 + Math.floor(spotIndex / 3) * 25,
-            5 + ((probeIndex + spotIndex) % 2) * 2,
+            probe.x + ((spotIndex % 3) - 1) * 9,
+            probe.y - 16 + Math.floor(spotIndex / 3) * 22,
+            5 + (probeIndex % 2),
             0x79bd68,
-            0.92,
           );
           root.add(spot);
+          this.foulingSpots.push(spot);
         });
       }
     });
-    buoys.forEach((buoy, index) => {
-      this.tweens.add({
-        targets: buoy,
-        y: buoy.y + 4,
-        duration: 850 + index * 90,
-        yoyo: true,
-        repeat: 4,
-        ease: 'Sine.InOut',
-      });
-    });
-    this.schedule(3150, () => {
-      this.activateStep(2);
+    root.add(
+      this.add
+        .text(STAGE.x + 610, STAGE.y + 555, i18n.t('prototype.foulingLegend'), {
+          fontFamily: 'sans-serif',
+          fontSize: '21px',
+          color: '#bceca8',
+          backgroundColor: '#092633',
+          padding: { x: 12, y: 6 },
+        })
+        .setOrigin(0.5),
+    );
+    this.schedule(1800, () => {
       this.showTimeResult(1);
-      this.resultLabel?.setText(i18n.t('prototype.fixedResult')).setColor('#f3d777');
-      probes.forEach((probe) => probe.setFillStyle(Palette.gold, 1));
+      this.activateStep(2);
     });
-    this.schedule(5400, () => this.finishRun());
+    this.schedule(OBSERVATION_DURATION_MS, () => this.finishRun());
   }
 
   /** Small but recognisable surface buoy used above each conventional fixed probe. */
@@ -756,90 +866,13 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
 
   private animateSensorNetwork(): void {
     const root = this.requireMethodRoot();
-    const productX = STAGE.x + 610;
-    const productY = STAGE.y + 120;
-    const nodePositions = [
-      { x: STAGE.x + 650, y: STAGE.y + 190 },
-      { x: STAGE.x + 720, y: STAGE.y + 340 },
-      { x: STAGE.x + 650, y: STAGE.y + 490 },
-    ] as const;
-    root.add(
-      this.add.rectangle(productX, productY, 155, 42, 0x143e50).setStrokeStyle(2, Palette.accent),
-    );
+    this.deployed.forEach((node) => this.createPulse(node.x, node.y, Palette.accentSoft, 2600));
     root.add(
       this.add
-        .text(productX, productY, i18n.t('prototype.recordHub'), {
-          fontFamily: 'sans-serif',
-          fontSize: '20px',
-          color: '#e5fbf6',
-        })
-        .setOrigin(0.5),
-    );
-    root.add(
-      this.add
-        .text(STAGE.x + 440, STAGE.y + 565, i18n.t('prototype.sensorSchematic'), {
-          fontFamily: 'sans-serif',
-          fontSize: '18px',
-          color: '#a9cbd0',
-        })
-        .setOrigin(0.5),
-    );
-    const links = this.add.graphics();
-    links.lineStyle(3, Palette.accentSoft, 0.55);
-    root.add(links);
-    this.activateStep(0);
-    nodePositions.forEach((position, index) => {
-      this.schedule(450 + index * 360, () => {
-        links.lineBetween(productX, productY, position.x, position.y);
-        const node = this.add.container(position.x, STAGE.y + 160);
-        node.add(this.add.rectangle(0, 0, 35, 58, 0x123c50).setStrokeStyle(2, 0xd8fff8));
-        const film = this.add.rectangle(0, 15, 25, 14, Palette.accent);
-        node.add(film);
-        root.add(node);
-        this.tweens.add({ targets: node, y: position.y, duration: 650, ease: 'Sine.Out' });
-        this.tweens.add({
-          targets: film,
-          alpha: 0.35,
-          duration: 400,
-          yoyo: true,
-          repeat: 4,
-          delay: 650,
-        });
-        this.schedule(1200, () => {
-          const packet = this.add.circle(position.x, position.y, 6, Palette.gold);
-          root.add(packet);
-          this.tweens.add({
-            targets: packet,
-            x: productX,
-            y: productY,
-            duration: 650,
-            repeat: 2,
-            repeatDelay: 200,
-            onComplete: () => packet.destroy(),
-          });
-        });
-        this.createPulse(position.x, position.y, Palette.accentSoft, 3100 - index * 240);
-      });
-    });
-    this.schedule(1750, () => {
-      this.activateStep(1);
-      const uvRing = this.add
-        .circle(STAGE.x + 650, STAGE.y + 490, 30, 0x000000, 0)
-        .setStrokeStyle(7, 0x9b7dff, 0.9);
-      root.add(uvRing);
-      this.tweens.add({
-        targets: uvRing,
-        scale: 1.35,
-        alpha: 0.05,
-        duration: 1200,
-        repeat: 1,
-        onComplete: () => uvRing.destroy(),
-      });
-      const callout = this.add
         .text(
           STAGE.x + 400,
-          STAGE.y + 525,
-          `${i18n.t('lab.demoSensorUv')}  ·  ${i18n.t('lab.demoSensorFilm')}`,
+          STAGE.y + 555,
+          `${i18n.t('lab.demoSensorUv')} · ${i18n.t('lab.demoSensorFilm')}`,
           {
             fontFamily: 'sans-serif',
             fontSize: '17px',
@@ -848,15 +881,19 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
             padding: { x: 10, y: 6 },
           },
         )
-        .setOrigin(0.5);
-      root.add(callout);
-    });
-    this.schedule(3050, () => {
-      this.activateStep(2);
+        .setOrigin(0.5),
+    );
+    this.schedule(2200, () => {
       this.showTimeResult(2);
-      this.resultLabel?.setText(i18n.t('prototype.sensorResult')).setColor('#aaf2bb');
+      this.activateStep(2);
+      if (this.interaction.hasNearBedRecord) {
+        const nearBed = this.deployed.find((node) => node.y > STAGE.y + 450);
+        nearBed?.setFillStyle(0xe79759);
+        if (nearBed) this.createPulse(nearBed.x, nearBed.y, 0xe79759, 1800);
+        this.feedbackSounds.play('notice');
+      }
     });
-    this.schedule(5400, () => this.finishRun());
+    this.schedule(OBSERVATION_DURATION_MS, () => this.finishRun());
   }
 
   private flashReading(x: number, y: number): void {
@@ -894,26 +931,86 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   }
 
   private activateStep(index: number): void {
-    this.stepBoxes.forEach((_step, stepIndex) => this.paintStep(stepIndex, stepIndex <= index));
-  }
-
-  private paintStep(index: number, active: boolean): void {
-    const step = this.stepBoxes[index];
-    if (step === undefined) return;
-    const x = 1000 + index * 286;
-    step.panel.clear();
-    step.panel.fillStyle(active ? Palette.accentDark : Palette.card, active ? 0.94 : 0.72);
-    step.panel.fillRoundedRect(x, 718, 264, 134, 18);
-    step.panel.lineStyle(2, active ? Palette.gold : Palette.accentSoft, active ? 0.95 : 0.24);
-    step.panel.strokeRoundedRect(x, 718, 264, 134, 18);
-    step.label.setColor(active ? '#f7f0cf' : Palette.textMuted);
+    this.phaseLabel?.setText(i18n.t(`prototype.phase${index}`));
   }
 
   private finishRun(): void {
     this.running = false;
+    this.guidanceButton?.setEnabled(true);
+    this.activateStep(2);
     this.runCompleted = true;
+    this.interaction.finish();
+    this.runButton?.setText(i18n.t('prototype.retryChoices')).setEnabled(true);
+    this.previousButton?.setEnabled(this.methodIndex > 0);
+    this.clockLabel?.setText('24:00 / 24:00');
+    const resultKey =
+      this.methodIndex === 0
+        ? 'prototype.inspectVesselResult'
+        : this.methodIndex === 1
+          ? this.interaction.hasNearBedRecord
+            ? 'prototype.fixedResult'
+            : 'prototype.fixedRecordedResult'
+          : this.interaction.hasNearBedRecord
+            ? 'prototype.inspectSensorResult'
+            : 'prototype.missingDepth';
+    this.resultLabel?.setText(i18n.t(resultKey)).setColor('#aaf2bb');
+    this.showTimeResult(this.methodIndex);
+    // Cleaning is an optional, meaningful action. Reading results needs no extra click.
+    if (this.methodIndex === 1) {
+      this.deployed.forEach((probe) => {
+        probe.setInteractive({ useHandCursor: true }).on('pointerup', () => this.inspectResult());
+        this.createPulse(probe.x, probe.y, Palette.gold, 4500);
+      });
+      this.inspectButton = new ResearchButton(
+        this,
+        1412,
+        680,
+        700,
+        48,
+        i18n.t('prototype.inspect1'),
+        {
+          tone: 'primary',
+          glowTone: 'gold',
+          fontSize: 22,
+          onPress: () => this.inspectResult(),
+        },
+      );
+      this.requireMethodRoot().add(this.inspectButton.root);
+    }
+    this.completeMethod();
+    this.resultCue =
+      this.methodIndex === 0
+        ? 'lab-result-vessel'
+        : this.methodIndex === 1
+          ? this.interaction.hasNearBedRecord
+            ? 'lab-result-fixed'
+            : 'lab-result-fixed-recorded'
+          : this.interaction.hasNearBedRecord
+            ? 'lab-result-sensor'
+            : 'lab-result-missing-depth';
+    this.guidanceButton?.setText(i18n.t('prototype.replayResult'));
+    this.playMethodNarration(false, this.resultCue);
+  }
+
+  private inspectResult(): void {
+    if (this.methodIndex !== 1 || narrationService.isPlaying() || !this.interaction.inspect())
+      return;
+    this.inspectButton?.setEnabled(false).setText(i18n.t('prototype.cleaned'));
+    this.feedbackSounds.play('success');
+    this.foulingSpots.forEach((spot) => spot.setVisible(false));
+    this.resultLabel?.setText(i18n.t('prototype.inspectFixedResult')).setColor('#aaf2bb');
+    this.resultCue = 'lab-result-cleaned';
+    this.playMethodNarration(false, this.resultCue);
+  }
+
+  private completeMethod(): void {
+    this.runButton?.setTone(
+      this.methodIndex === 2 && !this.interaction.hasNearBedRecord ? 'primary' : 'secondary',
+    );
+    if (this.methodIndex === 2 && !this.interaction.hasNearBedRecord) return;
     this.visited.add(this.methodIndex);
-    this.runButton?.setText(i18n.t('prototype.replay')).setEnabled(true);
+    this.methodButtons.forEach((button, index) => button.setText(this.methodTabLabel(index)));
+    this.runButton?.setText(i18n.t('prototype.retryChoices')).setEnabled(true);
     this.runButton?.setTone('secondary');
     this.nextButton?.setTone('primary');
     this.previousButton?.setEnabled(this.methodIndex > 0);
@@ -923,22 +1020,48 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     );
   }
 
-  private playMethodNarration(): void {
-    if (!this.inStory) return;
+  private methodTabLabel(index: number): string {
+    const key = METHOD_KEYS[index] ?? 'Vessel';
+    return `${this.visited.has(index as MethodIndex) ? '✓ ' : ''}${index + 1}  ${i18n.t(`lab.demo${key}Title`)}`;
+  }
+
+  private playMethodNarration(automatic = true, resultCue?: NarrationCueId): void {
+    if (this.running || this.placing) return;
     const cues = ['lab-demo-vessel', 'lab-demo-fixed', 'lab-demo-sensor'] as const;
-    const cue: NarrationCueId | undefined = cues[this.methodIndex];
+    const cue: NarrationCueId | undefined = resultCue ?? cues[this.methodIndex];
     if (cue === undefined) return;
     this.runButton?.setEnabled(false);
+    const originalText = this.resultLabel?.text ?? '';
+    const phrases = narrationService.getTranscript(cue).match(/[^。！？.!?]+[。！？.!?]?/g) ?? [];
+    const total = phrases.reduce((sum, phrase) => sum + phrase.length, 0);
+    let activePhrase = -1;
+    let highlight: NarrationHighlightSequence | null = null;
     const unlock = (): void => {
-      this.stepBoxes.forEach((_step, index) => this.paintStep(index, false));
-      this.runButton?.setEnabled(true);
+      highlight?.destroy();
+      highlight = null;
+      this.resultLabel?.setText(originalText);
+      this.runButton?.setEnabled(this.runCompleted || this.interaction.points.size > 0);
     };
     const accepted = narrationService.play(cue, {
-      automatic: true,
+      automatic,
       automaticKey: `method-story-${this.methodIndex}-${this.visited.size}`,
       onProgress: (progress) => {
-        const spokenStep = Math.min(2, Math.floor(progress * 3));
-        this.stepBoxes.forEach((_step, index) => this.paintStep(index, index === spokenStep));
+        let accumulated = 0;
+        const position = Math.min(0.999999, progress) * total;
+        const index = phrases.findIndex((phrase) => {
+          accumulated += phrase.length;
+          return position < accumulated;
+        });
+        if (index < 0 || !this.resultLabel) return;
+        if (activePhrase !== index) {
+          activePhrase = index;
+          highlight?.destroy();
+          this.resultLabel.setText(phrases[index] ?? '');
+          highlight = createNarrationTextSequence(this, [[this.resultLabel]]);
+          highlight.start();
+        }
+        const phraseLength = phrases[index]?.length ?? 1;
+        highlight?.setProgress((position - (accumulated - phraseLength)) / phraseLength);
       },
       onComplete: unlock,
       onError: unlock,

@@ -313,7 +313,7 @@ export class MenuScene extends Phaser.Scene {
       })
       .setOrigin(1, 0.5)
       .setDepth(15);
-    const speeds: readonly NarrationSpeed[] = [0.85, 1, 1.2];
+    const speeds: readonly NarrationSpeed[] = [0.8, 1, 1.2];
     speeds.forEach((speed, index) => {
       const selected = experiencePreferences.getNarrationSpeed() === speed;
       const button = this.add
@@ -424,7 +424,7 @@ export class MenuScene extends Phaser.Scene {
       .setDepth(10);
 
     const speedChoices: ReadonlyArray<readonly [NarrationSpeed, string]> = [
-      [0.85, i18n.t('menu.speedSlow')],
+      [0.8, i18n.t('menu.speedSlow')],
       [1, i18n.t('menu.speedNormal')],
       [1.2, i18n.t('menu.speedFast')],
     ];

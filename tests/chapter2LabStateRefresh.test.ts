@@ -24,7 +24,7 @@ describe('Chapter 2 lab state refresh', () => {
     const refreshZoneStates = section(
       source,
       'private refreshZoneStates(): void',
-      'private showEvidenceModal(): void',
+      'private showProductHandoff(): void',
     );
 
     expect(refreshZoneStates).toContain('this.updateScientistBubble(this.highlightedZoneId);');

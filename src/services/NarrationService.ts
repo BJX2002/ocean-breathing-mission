@@ -118,7 +118,7 @@ class NarrationService {
       cached === undefined ? new window.Audio(url) : (cached.cloneNode(true) as HTMLAudioElement);
     audio.preload = 'auto';
     audio.setAttribute('playsinline', '');
-    audio.playbackRate = experiencePreferences.getNarrationSpeed();
+    audio.playbackRate = experiencePreferences.getNarrationPlaybackRate();
     let started = false;
     let finished = false;
     const automaticKey = callbacks.automaticKey ?? cue;
@@ -219,7 +219,7 @@ class NarrationService {
     const utterance = new SpeechSynthesisUtterance(narrationCues[cue][voice]);
     const automaticKey = callbacks.automaticKey ?? cue;
     utterance.lang = language;
-    utterance.rate = experiencePreferences.getNarrationSpeed();
+    utterance.rate = experiencePreferences.getNarrationPlaybackRate();
     utterance.pitch = 1;
     if (matchingVoice !== undefined) utterance.voice = matchingVoice;
     this.currentUtterance = utterance;

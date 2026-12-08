@@ -1,3 +1,4 @@
+import { MonitoringSounds } from '../systems/MonitoringSounds';
 import { ReturnDockGate } from '../systems/ReturnDockGate';
 import Phaser from 'phaser';
 import {
@@ -95,6 +96,7 @@ interface ViewfinderFocusPhoto {
  * player observes, records and returns with qualified evidence.
  */
 export class DiveScene extends Phaser.Scene {
+  private readonly taskSounds = new MonitoringSounds();
   private inputManager!: InputManager;
   private diver!: Diver;
   private mapView: DiveMapView | null = null;
@@ -844,6 +846,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private advanceFieldTask(): void {
+    this.time.delayedCall(180, () => this.taskSounds.play('success'));
     this.fieldTaskIndex = Math.min(this.fieldTaskIndex + 1, DIVE_FIELD_TASK_COUNT);
     this.syncGuidedTarget();
     // Refresh the persistent task card in the same frame as the completed
@@ -4442,6 +4445,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    this.taskSounds.dispose();
     narrationService.stop();
     eventBus.off('oxygen:depleted', this.onDepleted);
     eventBus.off('subject:discovered', this.onSubjectDiscovered);

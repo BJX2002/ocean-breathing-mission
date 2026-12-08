@@ -1,5 +1,5 @@
 export type NarrationVoice = 'can' | 'pth' | 'eng';
-export type NarrationSpeed = 0.85 | 1 | 1.2;
+export type NarrationSpeed = 0.8 | 1 | 1.2;
 
 /**
  * Choices made on the launch setup screen. They intentionally live outside
@@ -8,7 +8,7 @@ export type NarrationSpeed = 0.85 | 1 | 1.2;
  */
 class ExperiencePreferences {
   private voice: NarrationVoice = 'can';
-  private narrationSpeed: NarrationSpeed = 1.2;
+  private narrationSpeed: NarrationSpeed = 1;
   private configured = false;
 
   getVoice(): NarrationVoice {
@@ -21,6 +21,12 @@ class ExperiencePreferences {
 
   getNarrationSpeed(): NarrationSpeed {
     return this.narrationSpeed;
+  }
+
+  /** Displayed multipliers use the former 1.2x playback rate as their baseline. */
+  getNarrationPlaybackRate(): number {
+    const rates: Record<NarrationSpeed, number> = { 0.8: 0.96, 1: 1.2, 1.2: 1.44 };
+    return rates[this.narrationSpeed];
   }
 
   setNarrationSpeed(speed: NarrationSpeed): void {

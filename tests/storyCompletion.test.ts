@@ -14,9 +14,10 @@ describe('investigation story and completion', () => {
     expect(zh['handoff.monitoring.note']).toContain('並不會直接替海洋補氧');
   });
 
-  it('restores the run action on every method and labels the fouling dots', () => {
+  it('restores observation after placement and labels the fouling dots', () => {
     const method = read('src/scenes/MonitoringMethodPrototypeScene.ts');
-    expect(method).toContain("setText(i18n.t('lab.demoRun')).setTone('primary')");
+    expect(method).toContain("setText(i18n.t('prototype.observeNow'))");
+    expect(method).toContain('this.interaction.beginPlacement(index)');
     expect(method).toContain("i18n.t('prototype.foulingLegend')");
     expect(zh['prototype.foulingLegend']).toContain('生物附著');
     const opening = read('src/scenes/OpeningScene.ts');

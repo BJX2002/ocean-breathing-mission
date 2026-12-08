@@ -100,9 +100,9 @@
     "eng": "One vessel sampling visit records only one moment, so it can easily miss changes over time."
   },
   "lab-intro-guide": {
-    "can": "找出海水何時、在哪裡會缺氧。D O 是溶在水裡、讓魚和其他水中生物呼吸嘅氧氣。現在先找出缺少嘅資料，之後試用感測膜，最後佈置監測點。點擊證據桌可讓研究員自動走近；亦可以用方向鍵行走。",
-    "pth": "找出海水何时、在哪里会缺氧。D O 是溶在水里、供鱼和其他水中生物呼吸的氧气。现在先找出缺少的资料，之后试用感测膜，最后布置监测点。点击证据桌可让研究员自动走近；也可以用方向键行走。",
-    "eng": "Find when and where seawater becomes low in oxygen. D O is oxygen dissolved in water that fish and other aquatic life can breathe. First find the missing data, then try the sensing film, and finally place monitoring points. Click the evidence table to auto-walk there, or use the arrow keys."
+    "can": "找出海水何時、在哪裡會缺氧。現在先認識新工具，試用感測膜，之後親手操作三種監測方法。點擊工作站可讓研究員自動走近；亦可以用方向鍵行走。",
+    "pth": "找出海水何时、在哪里会缺氧。现在先认识新工具，试用感测膜，之后亲手操作三种监测方法。点击工作站可让研究员自动走近；也可以用方向键行走。",
+    "eng": "Find when and where seawater becomes low in oxygen. Meet the new tool and try its sensing film, then operate three monitoring methods. Click a workstation to walk there, or use the arrow keys."
   },
   "lab-evidence-guide": {
     "can": "第一章證明了變化，但還沒有說明原因。步驟：把三個缺少的監測維度拖到正確證據上，找出第二章真正要解決的問題。記錄：十四點二十分，只有一次溶氧讀數。記錄：站點二，只有一個固定位置。記錄：表層五點八毫克每公升，近海床沒有資料。調查標籤：多個深度、連續時間、多個位置。提示：每張記錄缺少的資訊不同，先看清楚再拖動。",
@@ -135,19 +135,19 @@
     "eng": "Next-generation dissolved oxygen sensors can record continuously at multiple locations and depths. Ultraviolet light helps suppress fouling, and the film is replaceable."
   },
   "lab-demo-vessel": {
-    "can": "第一步，研究船去到一個位置。第二步，喺同一次到訪採集三個深度嘅水。第三步，留下當時嘅讀數。船離開之後冇連續資料，所以可能錯過清晨低氧。",
-    "pth": "第一步，研究船到达一个位置。第二步，在同一次到访采集三个深度的水。第三步，留下当时的读数。船离开后没有连续资料，所以可能错过清晨低氧。",
-    "eng": "First, the research vessel reaches one location. Second, it samples three depths during the visit. Third, it leaves readings from that moment. After it departs, there is no continuous record, so dawn low oxygen may be missed."
+    "can": "點一下發光深度，采水器就會落去採樣，帶返呢個時刻嘅記錄。等佢返到船上，再點下一個發光位置。完成三處後，時間會自動前進；亦可以提早按觀察這次部署。留意船離開後，夜晚同清晨仲有冇資料。",
+    "pth": "点一下发光深度，采水器就会下沉采样，带回这个时刻的记录。等它回到船上，再点下一个发光位置。完成三处后，时间会自动前进；也可以提前按观察这次部署。留意船离开后，夜晚和清晨还有没有资料。",
+    "eng": "Tap a glowing depth. The sampler lowers and brings back a record from this visit. Wait for it to return, then tap another glowing location. Time advances automatically after three points, or choose Observe deployment earlier. Watch for missing night and dawn records after the ship leaves."
   },
   "lab-demo-fixed": {
-    "can": "第一步，三個假設監測位置分別安裝一個固定探頭。第二步，每個探頭連續記錄自己嗰一點。第三步，生物可能逐漸附著喺探頭上；呢次教育模擬其中一點嘅清晨訊號中斷。",
-    "pth": "第一步，三个假设监测位置分别安装一个固定探头。第二步，每个探头连续记录自己的那一点。第三步，生物可能逐渐附着在探头上；这次教育模拟其中一点的清晨讯号中断。",
-    "eng": "First, install one fixed probe at each of three hypothetical monitoring sites. Second, each probe continuously records its own point. Third, organisms may gradually foul the probes; in this teaching simulation, one site loses its dawn signal."
+    "can": "點發光位置，就會放低固定探頭。等佢放好，再點下一個位置。完成三處後，時間會自動前進；亦可以提早按觀察這次部署。綠點代表生物附著，運行完可以按清理。清理係保養，故障先需要維修。呢次模擬 C 點清晨有資料缺口，清理唔會補返過往資料。",
+    "pth": "点发光位置，就会放下固定探头。等它放好，再点下一个位置。完成三处后，时间会自动前进；也可以提前按观察这次部署。绿点代表生物附着，运行完可以按清理。清理是保养，故障才需要维修。这次模拟 C 点清晨有资料缺口，清理不会补回过去的资料。",
+    "eng": "Tap a glowing site to place a fixed probe. Wait for it to settle, then place another. Time advances after three points, or choose Observe deployment earlier. Green dots represent biofouling. Clean them after the run. Cleaning is maintenance; faults need repair. The simulated dawn gap at C remains: cleaning cannot recover past records."
   },
   "lab-demo-sensor": {
-    "can": "第一步，喺唔同位置同深度部署新一代溶解氧傳感器。第二步，感測膜嘅光學訊號變化會轉成 D O 數字並保存。第三步，連續資料幫我哋睇到清晨低氧。紫外光有助抑制附著，但唔代表完全唔會污染；感測薄膜可以更換。",
-    "pth": "第一步，在不同位置和深度部署新一代溶解氧传感器。第二步，感测膜的光学讯号变化会转成 D O 数字并保存。第三步，连续资料帮助我们看到清晨低氧。紫外光有助于抑制附着，但不保证完全不会污染；感测薄膜可以更换。",
-    "eng": "First, deploy next-generation dissolved oxygen sensors at different locations and depths. Second, changes in the sensing film's optical signal are converted into D O numbers and saved. Third, continuous records help us see dawn low oxygen. Ultraviolet light helps suppress fouling but cannot guarantee none, and the sensing film is replaceable."
+    "can": "點發光深度，放低節點，睇住佢連到記錄主機。等佢放好，再點下一個位置。完成三處後會自動觀察；亦可以提早按觀察這次部署。清晨結果會直接顯示。冇放近海床節點，就唔知道嗰度有冇低氧，可以重新試。感測器只會記錄，唔會增氧。紫外光有助抑制附著，但唔保證完全冇污染；感測薄膜可以更換。",
+    "pth": "点发光深度，放下节点，看它连到记录主机。等它放好，再点下一个位置。完成三处后会自动观察；也可以提前按观察这次部署。清晨结果会直接显示。没放近海床节点，就不知道那里有没有低氧，可以重新试。感测器只会记录，不会增氧。紫外光有助抑制附着，但不保证完全没有污染；感测薄膜可以更换。",
+    "eng": "Tap a glowing depth to deploy a node and connect it to the recorder. Wait for it to settle, then place another. Observation starts after three points, or choose Observe deployment earlier. Dawn results appear automatically. Without a near-bed node, conditions there remain unknown: try again. Sensors record; they do not add oxygen. UV helps suppress fouling without guaranteeing none. The sensing film is replaceable."
   },
   "lab-deployment-guide": {
     "can": "第一步：選擇本輪工具。成功條件有三項：九個點都有設備，九個點資料完整，而且唔可以超出預算。",
@@ -258,5 +258,35 @@
     "can": "當低氧持續，游得郁嘅魚蝦可能離開。難以逃離嘅底棲生物，喺嚴重而持續低氧時可能死亡。呢啲缺氧水域，常被俗稱為死亡區。",
     "pth": "当低氧持续，能够移动的鱼虾可能离开。难以逃离的底栖生物，在严重而持续低氧时可能死亡。这样的缺氧水域，常被俗称为死亡区。",
     "eng": "When low oxygen persists, mobile fish and shrimp may leave. Severe, prolonged low oxygen may kill bottom-dwelling animals that cannot escape. Such low-oxygen waters are often called dead zones."
+  },
+  "lab-result-vessel": {
+    "can": "你揀嘅深度留低咗到訪嗰陣嘅資料。船離開之後，夜晚同清晨發生咩事，仍然未知。",
+    "pth": "你选择的深度留下了到访时的资料。船离开之后，夜晚和清晨发生了什么，仍然未知。",
+    "eng": "Your chosen depths have records from the visit. After the boat leaves, night and dawn remain unknown."
+  },
+  "lab-result-fixed": {
+    "can": "固定探頭可以連續記錄。今次模擬，C 點清晨有資料缺口。綠點代表生物附著，你可以點擊清理。",
+    "pth": "固定探头可以连续记录。本次模拟，C 点清晨有资料缺口。绿点代表生物附着，你可以点击清理。",
+    "eng": "Fixed probes can record continuously. In this simulation, site C has a dawn data gap. Green dots show biofouling. Tap to clean it."
+  },
+  "lab-result-fixed-recorded": {
+    "can": "你揀嘅探頭留低咗下午、夜晚同清晨嘅記錄。綠點代表生物附著，你可以點擊清理。",
+    "pth": "你选择的探头留下了下午、夜晚和清晨的记录。绿点代表生物附着，你可以点击清理。",
+    "eng": "Your probes recorded afternoon, night and dawn. Green dots show biofouling. Tap to clean it."
+  },
+  "lab-result-cleaned": {
+    "can": "生物附著已經清理，探頭可以繼續記錄。但之前漏咗嘅資料，唔會自動補返。",
+    "pth": "生物附着已经清理，探头可以继续记录。但之前漏掉的资料，不会自动补回来。",
+    "eng": "Biofouling is cleared and the probes can keep recording. But earlier missing data will not come back."
+  },
+  "lab-result-sensor": {
+    "can": "近海床節點記錄到今次模擬嘅清晨低氧。連續資料幫我哋睇見變化。感測器負責記錄，唔會增氧。",
+    "pth": "近海床节点记录到本次模拟的清晨低氧。连续资料帮助我们看见变化。传感器负责记录，不会增氧。",
+    "eng": "The near-bed node recorded dawn low oxygen in this simulation. Continuous records help us see changes. Sensors record; they do not add oxygen."
+  },
+  "lab-result-missing-depth": {
+    "can": "今次未放近海床節點，所以嗰度嘅溶氧仍然未知。重新選點，加返近海床節點再試。",
+    "pth": "这次没有放置近海床节点，所以那里的溶氧仍然未知。重新选点，加上近海床节点再试。",
+    "eng": "There is no near-bed node, so oxygen there remains unknown. Choose again and add a near-bed node."
   }
 }
