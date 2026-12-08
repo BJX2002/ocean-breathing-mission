@@ -26,7 +26,7 @@ export function getOpeningVideoFile(
 export function nextOpeningStage(stage: OpeningStage): OpeningStage | 'dive' {
   if (stage === 'op01') return 'doCause';
   if (stage === 'doCause') return 'photoReview';
-  if (stage === 'photoReview') return 'photoConclusion';
+  if (stage === 'photoReview') return 'op02';
   if (stage === 'photoConclusion') return 'op02';
   return 'dive';
 }

@@ -83,14 +83,14 @@ export class Chapter2LabScene extends Phaser.Scene {
   private deploymentToolRound = 0;
   private narrationInstance = 0;
   private budgetAlarmAudio: HTMLAudioElement | null = null;
-  private entryScreen: 'comparison' | 'summary' | null = null;
+  private entryScreen: 'lab-intro' | 'comparison' | 'summary' | null = null;
   private readonly finalQuizPassed = new Set<number>();
 
   constructor() {
     super(SceneKeys.Chapter2Lab);
   }
 
-  init(data?: { entryScreen?: 'comparison' | 'summary' }): void {
+  init(data?: { entryScreen?: 'lab-intro' | 'comparison' | 'summary' }): void {
     // Phaser reuses Scene instances. Clear every transient reference before a
     // replay from chapter select so stale modal/input state cannot freeze the
     // lab on re-entry.
@@ -4065,8 +4065,10 @@ export class Chapter2LabScene extends Phaser.Scene {
       925,
       300,
       collectNarrationTextTargets(root, { x: 960, y: 500, width: 1500, height: 700 }).filter(
-        (text) => ['investigation.title', 'investigation.evidenceBody', 'investigation.planBody']
-          .some((key) => text.text === i18n.t(key)),
+        (text) =>
+          ['investigation.title', 'investigation.evidenceBody', 'investigation.planBody'].some(
+            (key) => text.text === i18n.t(key),
+          ),
       ),
     );
   }
@@ -4076,64 +4078,103 @@ export class Chapter2LabScene extends Phaser.Scene {
       this.showFinalQuiz();
       return;
     }
-    const root = this.createModal(
-      i18n.t('certificate.body'),
-      i18n.t('certificate.title'),
-      i18n.t('certificate.award'),
-      1500,
-      900,
+    this.closeModal();
+    this.stopScientist();
+    const root = this.add.container(0, 0).setDepth(200);
+    this.modalRoot = root;
+    root.add(this.add.image(960, 540, 'chapter2-lab').setDisplaySize(1920, 1080));
+    root.add(this.add.rectangle(960, 540, 1920, 1080, 0x064458, 0.9).setInteractive());
+    const line = (y: number, key: string, size: number, color = '#fff9dc') => {
+      const label = this.add
+        .text(960, y, i18n.t(key), {
+          fontFamily: 'sans-serif',
+          fontSize: `${size}px`,
+          color,
+          align: 'center',
+          wordWrap: { width: 1500, useAdvancedWrap: true },
+          lineSpacing: 8,
+        })
+        .setOrigin(0.5);
+      root.add(label);
+      return label;
+    };
+    line(75, 'certificate.body', 24, '#ffd76b');
+    const title = line(190, 'certificate.title', 68);
+    const localScientist = line(285, 'certificate.localScientist', 30);
+    const badge = this.add.container(960, 455);
+    badge.add(this.add.circle(0, 0, 125, 0xffcf58, 0.12));
+    badge.add(this.add.circle(0, 0, 108, 0x084d61).setStrokeStyle(5, 0xffcf58));
+    badge.add(this.add.circle(0, 0, 98).setStrokeStyle(2, 0xffcf58));
+    badge.add(
+      this.add
+        .text(0, -25, '★', {
+          fontFamily: 'sans-serif',
+          fontSize: '75px',
+          color: '#ffe18a',
+        })
+        .setOrigin(0.5),
     );
-    const paper = createResearchSurface(this, 960, 590, 1280, 410, {
-      fill: Palette.paper,
-      border: Palette.gold,
-      borderAlpha: 1,
-      goldRail: true,
+    badge.add(
+      this.add
+        .text(0, 55, i18n.t('certificate.badge'), {
+          fontFamily: 'sans-serif',
+          fontSize: '24px',
+          color: '#fff9dc',
+        })
+        .setOrigin(0.5),
+    );
+    root.add(badge);
+    const glow = this.tweens.add({
+      targets: badge,
+      alpha: { from: 0.65, to: 1 },
+      duration: 1100,
+      ease: 'Sine.Out',
     });
-    root.add(paper);
-    root.add(
-      this.add
-        .text(960, 460, '★', {
-          fontFamily: 'sans-serif',
-          fontSize: '82px',
-          color: '#a57a19',
-        })
-        .setOrigin(0.5),
-    );
-    root.add(
-      this.add
-        .text(960, 600, i18n.t('certificate.promise'), {
-          fontFamily: 'sans-serif',
-          fontSize: '31px',
-          color: '#143c50',
-          align: 'center',
-          lineSpacing: 18,
-          wordWrap: { width: 1100, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5),
-    );
-    root.add(
-      this.add
-        .text(960, 750, i18n.t('certificate.note'), {
-          fontFamily: 'sans-serif',
-          fontSize: '21px',
-          color: '#516c75',
-          align: 'center',
-        })
-        .setOrigin(0.5),
-    );
-    this.addModalButton(root, 520, 925, 380, i18n.t('investigation.back'), false, () =>
+    root.once('destroy', () => glow.stop());
+    ['observe', 'survey', 'analyse'].forEach((key, index) => {
+      const x = 690 + index * 270;
+      root.add(this.add.circle(x, 635, 32, 0x2bbfa9, 0.3).setStrokeStyle(2, 0x91e6cf));
+      root.add(
+        this.add
+          .text(x, 635, '✓', {
+            fontFamily: 'sans-serif',
+            fontSize: '35px',
+            color: '#ffe18a',
+          })
+          .setOrigin(0.5),
+      );
+      root.add(
+        this.add
+          .text(x, 695, i18n.t(`certificate.${key}`), {
+            fontFamily: 'sans-serif',
+            fontSize: '30px',
+            color: '#fff9dc',
+          })
+          .setOrigin(0.5),
+      );
+    });
+    const achievement = line(770, 'certificate.achievement', 27);
+    const promise = line(830, 'certificate.promise', 22, '#bce7e8');
+    line(1045, 'certificate.note', 18, '#abcbd3');
+    this.addModalButton(root, 630, 935, 470, i18n.t('certificate.report'), true, () =>
       this.showMissionCelebration(),
     );
-    this.addModalButton(root, 1350, 925, 420, i18n.t('lab.endingAction'), true, () =>
+    this.addModalButton(root, 1170, 935, 420, i18n.t('certificate.replay'), false, () => {
+      narrationService.stop();
+      this.scene.sleep();
+      this.scene.launch(SceneKeys.MonitoringMethodPrototype, { certificateReplay: true });
+    });
+    this.addModalButton(root, 1740, 75, 250, i18n.t('lab.endingAction'), false, () =>
       this.scene.start(SceneKeys.Menu, { screen: 'chapters' }),
     );
     this.addModalNarration(
       root,
       'lab-ending',
-      { x: 960, y: 600, width: 1150, height: 250 },
-      940,
-      925,
+      { x: 960, y: 540, width: 1520, height: 650 },
+      1640,
+      935,
       300,
+      [title, localScientist, achievement, promise],
     );
   }
 

@@ -30,13 +30,17 @@ describe('streamlined Chapter 1 evidence-room flow', () => {
     expect(comparison).toContain('this.showDoBridge()');
     expect(comparison).not.toContain('this.showDoQuestion()');
     expect(comparison).not.toContain('showFoodChainLesson');
+    expect(comparison).not.toContain('galleryContinue');
+    expect(comparison).not.toContain('report.compareVisibleQuestion');
+    expect(comparison).toContain('questionText, ...choiceButtons.map');
+    expect(comparison).toContain('if (advanced) return;');
     expect(source).not.toContain('private showFoodChainLesson(): void');
   });
 
   it('uses only the two retained locations in the today-photo gallery', () => {
     expect(source).toContain("['station-1', 'station-3'].forEach");
     expect(source).toContain('const complete = viewedStations.size === 2;');
-    expect(source).toContain('if (viewedStations.size < 2)');
+    expect(source).toContain('if (viewedStations.size < 2 || answered)');
   });
 
   it('keeps the quick recap to three non-food-chain questions', () => {

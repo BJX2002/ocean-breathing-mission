@@ -546,7 +546,7 @@ export class MenuScene extends Phaser.Scene {
         this.scene.start(SceneKeys.Opening, { startWithNarration: true });
         return;
       }
-      this.scene.start(SceneKeys.Chapter2Lab);
+      this.scene.start(SceneKeys.Chapter2Lab, { entryScreen: 'lab-intro' });
     });
   }
 

@@ -125,9 +125,9 @@
     "eng": "Surface and midwater still need comparison. A near-bottom record shows low oxygen at dawn. What should we do next? A, compare other sites and depths, keep recording and check the sensing film. B, stop recording and conclude this one event caused every change."
   },
   "lab-compare-fixed": {
-    "can": "傳統固定探頭可以連續記錄一個點，但可能出現生物附著、訊號中斷同維護問題。",
-    "pth": "传统固定探头可以连续记录一个点，但可能出现生物附着、讯号中断和维护问题。",
-    "eng": "A conventional fixed probe can record one point continuously, but fouling, signal loss and maintenance can cause problems."
+    "can": "傳統固定探頭，可以連續記錄，但可能受到生物附著影響；出現故障時，需要維修。一個固定探頭連續記錄一個點。",
+    "pth": "传统固定探头，可以连续记录，但可能受到生物附着影响；出现故障时，需要维修。一个固定探头连续记录一个点。",
+    "eng": "Traditional fixed probes record continuously, but biofouling may affect them; faults require repair. Each fixed probe records one point continuously."
   },
   "lab-compare-sensor": {
     "can": "新一代溶解氧傳感器可以在多個地點、多個深度連續記錄，紫外光有助抑制附著，而且薄膜可以更換。",
@@ -230,9 +230,9 @@
     "eng": "Third, next-generation dissolved oxygen sensors record continuously across locations and depths. Ultraviolet light helps suppress fouling, and the film is replaceable."
   },
   "lab-ending": {
-    "can": "恭喜你完成兩道證據判讀挑戰，獲得小小海洋科學家學習證書！我會先觀察、搵證據，再作判斷。監測工具幫助發現問題，但唔會直接替海洋補氧。帶住好奇心，繼續探索海洋！",
-    "pth": "恭喜你完成两道证据判读挑战，获得小小海洋科学家学习证书！我会先观察、找证据，再作判断。监测工具帮助发现问题，但不会直接替海洋补氧。带着好奇心，继续探索海洋！",
-    "eng": "Congratulations on completing both evidence challenges and earning your Young Ocean Scientist learning certificate! I observe, seek evidence and then draw conclusions. Monitoring helps discover problems; sensors do not add oxygen. Stay curious and keep exploring!"
+    "can": "小小海洋科學家！今日，你好似香港嘅海洋科學家一樣，從觀察出發，用證據作判斷。從比較相片到分析監測線索，你練習咗海洋科學家嘅調查方法。感測器幫助監測、記錄同預警，唔會直接替海洋補氧。",
+    "pth": "小小海洋科学家！今天，你像香港的海洋科学家一样，从观察出发，用证据作判断。从比较照片到分析监测线索，你练习了海洋科学家的调查方法。传感器帮助监测、记录和预警，不会直接替海洋补氧。",
+    "eng": "Young marine scientist! Today, like marine scientists in Hong Kong, you used observations and evidence to reason. From comparing photos to analysing monitoring clues, you practised marine investigation. Sensors monitor, record and warn; they do not add oxygen to the sea."
   },
   "feedback-correct-v2": {
     "can": "答對咗，做得非常好！",
@@ -253,5 +253,10 @@
     "can": "你帶返今日嘅觀察。但係，夜晚同清晨嘅海水又會點呢？研究團隊需要持續留下資料。相片只係留低某一刻，仲未能夠解釋變化嘅原因。我哋需要喺離開之後繼續觀察，搵出幾時、邊度缺氧。新一代溶解氧傳感器，可以配合多個地點、多個深度嘅連續記錄。記住，傳感器協助監測同預警，唔會直接替海洋補氧。",
     "pth": "你带回了今天的观察。可是，夜晚和清晨的海水又会怎样？研究团队需要持续留下资料。照片只留下某一个时刻，还不能说明变化原因。我们需要在离开之后继续观察，找出何时、何地缺氧。新一代溶解氧传感器，可以配合多个地点、多个深度的连续记录。记住，传感器协助监测与预警，并不会直接替海洋补氧。",
     "eng": "You brought back today’s observations. But what happens at night and dawn? The research team needs ongoing records. A photo captures one moment. It cannot establish the cause of a change. We need to keep watching after we leave, to find when and where oxygen falls. The new dissolved-oxygen sensor supports ongoing records across sites and depths. Remember, sensors support monitoring and warning. They do not add oxygen."
+  },
+  "opening-dead-zone": {
+    "can": "當低氧持續，游得郁嘅魚蝦可能離開。難以逃離嘅底棲生物，喺嚴重而持續低氧時可能死亡。呢啲缺氧水域，常被俗稱為死亡區。",
+    "pth": "当低氧持续，能够移动的鱼虾可能离开。难以逃离的底栖生物，在严重而持续低氧时可能死亡。这样的缺氧水域，常被俗称为死亡区。",
+    "eng": "When low oxygen persists, mobile fish and shrimp may leave. Severe, prolonged low oxygen may kill bottom-dwelling animals that cannot escape. Such low-oxygen waters are often called dead zones."
   }
 }

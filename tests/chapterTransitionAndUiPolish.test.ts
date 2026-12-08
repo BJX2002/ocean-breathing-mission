@@ -12,7 +12,7 @@ describe('chapter selection reliability and requested UI polish', () => {
     expect(menu).toContain('if (this.chapterTransitionStarted) return;');
     expect(menu).toContain('this.input.enabled = false;');
     expect(menu).toContain('this.time.delayedCall(0, () => {');
-    expect(lab).toContain("init(data?: { entryScreen?: 'comparison' | 'summary' }): void");
+    expect(lab).toContain("init(data?: { entryScreen?: 'lab-intro' | 'comparison' | 'summary' }): void");
     expect(lab).toContain('this.modalRoot = null;');
     expect(lab).toContain('this.zones.length = 0;');
     expect(lab).toContain('this.input.enabled = true;');

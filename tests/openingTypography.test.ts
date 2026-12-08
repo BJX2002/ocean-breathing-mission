@@ -20,13 +20,11 @@ describe('Chapter 1 archive typography', () => {
     expect(openingSource).toContain('tab.setFontSize(24).setPadding(26, 14, 26, 14)');
   });
 
-  it('turns the conclusion choices into large answer cards', () => {
+  it('keeps the common conclusion beside the photos instead of another quiz', () => {
+    expect(openingSource).not.toContain('private renderPhotoConclusion()');
     expect(openingSource).toContain(
-      'createResearchSurface(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 1480, 820',
+      "this.photoHotspotReactionText?.setText(i18n.t('opening.photoConclusionCorrect'))",
     );
-    expect(openingSource).toContain('.rectangle(centerX, centerY, 600, 180, 0x123c50, 1)');
-    expect(openingSource).toContain("fontSize: touchLayout ? '48px' : '40px'");
-    expect(openingSource).toContain("fontSize: touchLayout ? '29px' : '31px'");
   });
 
   it('uses the lower archive canvas instead of leaving a large empty footer', () => {

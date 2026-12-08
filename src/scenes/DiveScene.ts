@@ -1,3 +1,4 @@
+import { ReturnDockGate } from '../systems/ReturnDockGate';
 import Phaser from 'phaser';
 import {
   GAME_HEIGHT,
@@ -101,6 +102,7 @@ export class DiveScene extends Phaser.Scene {
   private oxygen!: OxygenSystem;
   private bounds!: Phaser.Geom.Rectangle;
   private debugOverlay: DebugOverlay | null = null;
+  private returnDockGate = new ReturnDockGate();
   private safeReturnShown = false;
   private paused = false;
   private oxygenNoticeLevel = 0;
@@ -234,6 +236,7 @@ export class DiveScene extends Phaser.Scene {
 
   create(): void {
     this.safeReturnShown = false;
+    this.returnDockGate = new ReturnDockGate();
     this.paused = false;
     this.oxygenNoticeLevel = 0;
     this.briefingOpen = false;
@@ -417,6 +420,13 @@ export class DiveScene extends Phaser.Scene {
       const pos = this.diver.getPosition();
       this.mapView?.update(pos.x, pos.y);
       this.updateAutomaticSurveyUnit(pos.x, pos.y);
+      if (
+        this.returnDockGate.update(this.isReadyToReturn(), this.isNearVessel(pos.x, pos.y), delta)
+      ) {
+        this.diver.stopMovement();
+        this.completeChapter1();
+        return;
+      }
 
       if (input.action && !this.actionWasDown) this.handleAction(pos.x, pos.y);
       this.updateHud(pos.x, pos.y);
@@ -800,9 +810,9 @@ export class DiveScene extends Phaser.Scene {
       targetTextureKey = this.getReportSpeciesTextureKey(task.speciesId);
       targetLabel = `${i18n.t('dive.guidanceTarget')}\n${species}`;
     } else if (this.isNearVessel(diverX, diverY)) {
-      actionKey = touchControls ? i18n.t('touch.actionShort') : 'SPACE';
-      actionEnglish = showEnglishControls ? 'FINISH' : '';
-      actionLabel = inputPrompt(this, 'dive.guidanceActionFinish');
+      actionKey = '✓';
+      actionEnglish = '';
+      actionLabel = i18n.t('dive.autoReturn');
       touchActionLabel = i18n.t('touch.finish');
     }
 
@@ -1323,19 +1333,15 @@ export class DiveScene extends Phaser.Scene {
     }
     const questions = [
       {
-        question: 'report.compareQuestion',
-        choices: ['report.compareLess', 'report.compareSame'],
-        correct: 0,
-      },
-      {
         question: 'report.compareCauseQuestion',
         choices: ['report.compareNeedEvidence', 'report.compareProvesCause'],
         correct: 0,
       },
     ] as const;
-    let page = 0;
+    let answered = false;
+    let choiceButtons: ResearchButton[] = [];
     const viewedStations = new Set<string>();
-    let galleryContinue: ResearchButton | null = null;
+
     let galleryProgress: Phaser.GameObjects.Text | null = null;
 
     const refreshGalleryGate = (): void => {
@@ -1345,7 +1351,7 @@ export class DiveScene extends Phaser.Scene {
           i18n.t('report.todayGalleryProgress').replace('{done}', String(viewedStations.size)),
         )
         .setColor(complete ? '#91e6a7' : '#f0c95a');
-      galleryContinue?.setEnabled(complete).setTone(complete ? 'primary' : 'locked');
+      for (const button of choiceButtons) button.setEnabled(complete && !answered);
     };
 
     const render = (): void => {
@@ -1418,117 +1424,26 @@ export class DiveScene extends Phaser.Scene {
       });
       add(back.root);
       back.onPress(() => {
-        page = Math.max(0, page - 1);
-        render();
+        this.destroyLessonOverlay();
+        this.reportOpen = false;
+        this.paused = false;
       });
 
-      if (page === 0) {
-        const narrationHighlight = add(
-          this.add
-            .rectangle(GAME_WIDTH / 2, 670, 1280, 142, 0xf0c95a, 0.035)
-            .setStrokeStyle(4, Palette.gold, 0.88)
-            .setDepth(4103)
-            .setVisible(false),
-        );
-        add(
-          this.add
-            .text(
-              GAME_WIDTH / 2,
-              640,
-              `${i18n.t('common.stepLabel')} ${i18n.t('report.todayGalleryStep')}`,
-              {
-                fontFamily: 'sans-serif',
-                fontSize: '25px',
-                color: '#e6fbff',
-                fontStyle: 'bold',
-                align: 'center',
-              },
-            )
-            .setOrigin(0.5)
-            .setDepth(4104),
-        );
-        add(
-          this.add
-            .text(
-              GAME_WIDTH / 2,
-              700,
-              `${i18n.t('common.tipLabel')} ${inputPrompt(this, 'report.todayGalleryTip')}`,
-              {
-                fontFamily: 'sans-serif',
-                fontSize: '22px',
-                color: Palette.textMuted,
-                align: 'center',
-                wordWrap: { width: 1160, useAdvancedWrap: true },
-              },
-            )
-            .setOrigin(0.5)
-            .setDepth(4104),
-        );
+      {
+        const current = questions[0];
+        const questionCue: NarrationCueId = 'report-compare-2';
         galleryProgress = add(
           this.add
-            .text(GAME_WIDTH / 2, 755, '', {
+            .text(960, 580, '', {
               fontFamily: 'sans-serif',
-              fontSize: '22px',
+              fontSize: '21px',
               color: '#f0c95a',
-              fontStyle: 'bold',
-              align: 'center',
             })
             .setOrigin(0.5)
             .setDepth(4104),
         );
-        const next = new ResearchButton(
-          this,
-          GAME_WIDTH / 2,
-          845,
-          430,
-          72,
-          i18n.t('report.todayGalleryContinue'),
-          { tone: 'primary', fontSize: 25, depth: 4105 },
-        );
-        galleryContinue = next;
-        add(next.root);
-        const voiceButton = new ResearchButton(
-          this,
-          1510,
-          970,
-          310,
-          64,
-          i18n.t('report.aiVoiceReplay'),
-          { tone: 'secondary', fontSize: 20, depth: 4105 },
-        );
-        add(voiceButton.root);
-        const playGalleryNarration = (automatic = false): void => {
-          voiceButton.setText(i18n.t('report.aiVoicePlaying')).setEnabled(false);
-          const accepted = this.playNarrationCue('report-today-gallery', narrationHighlight, {
-            automatic,
-            hideHighlightWhenIdle: true,
-            onComplete: () => voiceButton.setText(i18n.t('report.aiVoiceReplay')).setEnabled(true),
-            onError: () => voiceButton.setText(i18n.t('report.aiVoiceRetry')).setEnabled(true),
-          });
-          if (!accepted) voiceButton.setText(i18n.t('report.aiVoiceReplay')).setEnabled(true);
-        };
-        voiceButton.onPress(() => playGalleryNarration(false));
-        next.onPress(() => {
-          if (viewedStations.size < 2) {
-            galleryProgress?.setText(i18n.t('report.todayGalleryNeedAll')).setColor('#ffcf78');
-            return;
-          }
-          page = 1;
-          render();
-        });
-        refreshGalleryGate();
-        playGalleryNarration(true);
-      } else {
-        const current = questions[page - 1] ?? questions[0];
-        const questionCue: NarrationCueId = page === 1 ? 'report-compare-1' : 'report-compare-2';
-        const narrationHighlight = add(
-          this.add
-            .rectangle(GAME_WIDTH / 2, 750, 1320, 360, 0xf0c95a, 0.018)
-            .setStrokeStyle(4, Palette.gold, 0.82)
-            .setDepth(4103)
-            .setVisible(false),
-        );
-        add(
+        choiceButtons = [];
+        const questionText = add(
           this.add
             .text(
               GAME_WIDTH / 2,
@@ -1579,7 +1494,7 @@ export class DiveScene extends Phaser.Scene {
         add(voiceButton.root);
         const playQuestionNarration = (automatic = false): void => {
           voiceButton.setText(i18n.t('report.aiVoicePlaying')).setEnabled(false);
-          const accepted = this.playNarrationCue(questionCue, narrationHighlight, {
+          const accepted = this.playNarrationCue(questionCue, questionSequence, {
             automatic,
             hideHighlightWhenIdle: true,
             onComplete: () => voiceButton.setText(i18n.t('report.aiVoiceReplay')).setEnabled(true),
@@ -1599,7 +1514,9 @@ export class DiveScene extends Phaser.Scene {
             { tone: 'secondary', fontSize: 27, lineSpacing: 6, depth: 4105 },
           );
           add(button.root);
+          choiceButtons.push(button);
           button.onPress(() => {
+            if (viewedStations.size < 2 || answered) return;
             const correct = choiceIndex === current.correct;
             button.setTone(correct ? 'primary' : 'danger');
             feedback.setText(i18n.t(correct ? 'report.compareCorrect' : 'report.compareTryAgain'));
@@ -1609,12 +1526,13 @@ export class DiveScene extends Phaser.Scene {
               });
               return;
             }
+            answered = true;
+            refreshGalleryGate();
+            let advanced = false;
             const advance = (): void => {
-              if (page >= questions.length) this.showDoBridge();
-              else {
-                page += 1;
-                render();
-              }
+              if (advanced) return;
+              advanced = true;
+              this.showDoBridge();
             };
             const accepted = this.playNarrationCue('feedback-correct-v2', button.root, {
               hideHighlightWhenIdle: false,
@@ -1624,6 +1542,13 @@ export class DiveScene extends Phaser.Scene {
             if (!accepted) advance();
           });
         });
+        const questionSequence = createNarrationTextSequence(
+          this,
+          [questionText, ...choiceButtons.map((button) => button.label)].map((target) => [target]),
+          { depth: 4106 },
+        );
+        objects.push(...(questionSequence.targets as Phaser.GameObjects.Graphics[]));
+        refreshGalleryGate();
         playQuestionNarration(true);
       }
       this.lessonOverlayObjects = objects;
@@ -3804,7 +3729,12 @@ export class DiveScene extends Phaser.Scene {
       .setDepth(2804);
     const shutterKeycap = this.createViewfinderKeycap(cx + 5, y, 'SPACE');
     const shutterControl = new ResearchButton(
-      this, cx + 200, y, 220, 64, i18n.t('dive.viewfinderShutterControl'),
+      this,
+      cx + 200,
+      y,
+      220,
+      64,
+      i18n.t('dive.viewfinderShutterControl'),
       { tone: 'primary', fontSize: 22, depth: 2804 },
     );
     shutterControl.onPress(() => {

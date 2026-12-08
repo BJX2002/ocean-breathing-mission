@@ -10,6 +10,7 @@ import { queueSceneArt } from '../graphics/SceneArtLoader';
 import { usesTouchControls } from '../input/ControlScheme';
 import { narrationService, type NarrationCueId } from '../services/NarrationService';
 import { createResearchSurface } from '../ui/ResearchUi';
+import { createDeadZoneStory } from '../ui/DeadZoneStory';
 import { createStoryHandoff } from '../ui/StoryHandoff';
 import { createNarrationStatusBar } from '../ui/NarrationStatusBar';
 import {
@@ -175,7 +176,8 @@ export class OpeningScene extends Phaser.Scene {
       return;
     }
     if (this.stage === 'photoConclusion') {
-      this.renderPhotoConclusion();
+      this.stage = 'photoReview';
+      this.renderPhotoReview();
       this.sharpenText();
       return;
     }
@@ -733,12 +735,7 @@ export class OpeningScene extends Phaser.Scene {
       .setDepth(8);
     const narrationHighlight = createNarrationTextSequence(
       this,
-      [
-        [lead],
-        ...stepTexts.map((text) => [text]),
-        [caution],
-        [missionBridge],
-      ],
+      [[lead], ...stepTexts.map((text) => [text]), [caution], [missionBridge]],
       { depth: 4.5, paddingX: 8, paddingY: 4 },
     );
     const continueButton = this.addButton(1160, 970, i18n.t('opening.doCauseListenFirst'), true);
@@ -764,7 +761,7 @@ export class OpeningScene extends Phaser.Scene {
       setVisualProgress(1);
       narrationHighlight.stop(true);
       continueButton
-        .setText(i18n.t('opening.doCauseContinue'))
+        .setText(i18n.t('deadZone.open'))
         .setInteractive({ useHandCursor: true })
         .setAlpha(1);
       this.pulseTextButton(continueButton);
@@ -788,9 +785,13 @@ export class OpeningScene extends Phaser.Scene {
       if (!accepted) unlockContinue();
     };
     continueButton.on(Phaser.Input.Events.POINTER_UP, () => {
-      this.photoIndex = 0;
-      this.stage = 'photoReview';
-      this.renderStage();
+      narrationService.stop();
+      const story = createDeadZoneStory(this, () => {
+        this.photoIndex = 0;
+        this.stage = 'photoReview';
+        this.renderStage();
+      });
+      this.uiObjects.push(story);
     });
     replayButton.on(Phaser.Input.Events.POINTER_UP, () => playNarration(false));
 
@@ -1052,6 +1053,7 @@ export class OpeningScene extends Phaser.Scene {
     );
     continueButton.setFontSize(25).setPadding(28, 15, 28, 15);
     if (readyToFinish) {
+      this.photoHotspotReactionText?.setText(i18n.t('opening.photoConclusionCorrect'));
       const readyHint = this.add
         .text(930, GAME_HEIGHT - 126, i18n.t('opening.photoContinueReady'), {
           fontFamily: 'sans-serif',
@@ -1097,7 +1099,8 @@ export class OpeningScene extends Phaser.Scene {
         this.photoHotspotReactionText?.setText(i18n.t('opening.photoReviewAllBeforeConclusion'));
         return;
       }
-      this.stage = 'photoConclusion';
+      this.stage = 'op02';
+      this.startWithNarration = true;
       this.renderStage();
     });
     const backButton = this.addButton(112, GAME_HEIGHT - 70, i18n.t('common.backStep'), false);
@@ -1144,178 +1147,6 @@ export class OpeningScene extends Phaser.Scene {
     };
     voiceButton.on(Phaser.Input.Events.POINTER_UP, () => playPhotoReviewNarration(false));
     playPhotoReviewNarration(true);
-  }
-
-  private renderPhotoConclusion(): void {
-    const touchLayout = usesTouchControls(this);
-    this.uiObjects.push(
-      this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x04131f, 1).setOrigin(0).setDepth(-10),
-    );
-    const panel = createResearchSurface(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 1480, 820, {
-      depth: 1,
-      fill: Palette.modal,
-      border: Palette.accentSoft,
-      borderAlpha: 0.55,
-      radius: 28,
-      shadow: true,
-      goldRail: true,
-    });
-    const title = this.add
-      .text(GAME_WIDTH / 2, 170, i18n.t('opening.photoConclusionTitle'), {
-        fontFamily: 'sans-serif',
-        fontSize: '52px',
-        color: Palette.textLight,
-        fontStyle: 'bold',
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setDepth(3);
-    const question = this.add
-      .text(
-        GAME_WIDTH / 2,
-        292,
-        `${i18n.t('common.questionLabel')} ${i18n.t('opening.photoConclusionQuestion')}`,
-        {
-          fontFamily: 'sans-serif',
-          fontSize: touchLayout ? '48px' : '40px',
-          color: Palette.textLight,
-          fontStyle: 'bold',
-          align: 'center',
-          wordWrap: { width: 1220, useAdvancedWrap: true },
-        },
-      )
-      .setOrigin(0.5)
-      .setDepth(3);
-    const options = this.add
-      .text(300, 382, i18n.t('common.optionsLabel'), {
-        fontFamily: 'monospace',
-        fontSize: '29px',
-        color: '#f0c95a',
-        fontStyle: 'bold',
-      })
-      .setDepth(3);
-    const feedback = this.add
-      .text(GAME_WIDTH / 2, 682, '', {
-        fontFamily: 'sans-serif',
-        fontSize: '27px',
-        color: '#91e6a7',
-        align: 'center',
-        wordWrap: { width: 1240, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5)
-      .setDepth(3);
-    this.uiObjects.push(panel, title, question, options, feedback);
-
-    let continueButton: Phaser.GameObjects.Text | null = null;
-    const choiceTexts: Phaser.GameObjects.Text[] = [];
-    const choices = [
-      { key: 'opening.photoConclusionA', correct: true },
-      { key: 'opening.photoConclusionB', correct: false },
-    ] as const;
-    choices.forEach((choice, index) => {
-      const centerX = index === 0 ? 635 : 1285;
-      const centerY = 520;
-      const card = this.add
-        .rectangle(centerX, centerY, 600, 180, 0x123c50, 1)
-        .setStrokeStyle(3, 0x62b7bd, 0.65)
-        .setDepth(3)
-        .setInteractive({ useHandCursor: true });
-      const choiceText = this.add
-        .text(centerX, centerY, `${index === 0 ? 'A' : 'B'}. ${i18n.t(choice.key)}`, {
-          fontFamily: 'sans-serif',
-          fontSize: touchLayout ? '29px' : '31px',
-          color: Palette.textLight,
-          fontStyle: 'bold',
-          align: 'center',
-          lineSpacing: 8,
-          wordWrap: { width: 555, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5)
-        .setDepth(5);
-      choiceTexts.push(choiceText);
-      this.uiObjects.push(card, choiceText);
-      card.on(Phaser.Input.Events.POINTER_OVER, () => {
-        card.setFillStyle(0x18516a, 1).setStrokeStyle(3, 0x91ded8, 0.95);
-      });
-      card.on(Phaser.Input.Events.POINTER_OUT, () => {
-        card.setFillStyle(0x123c50, 1).setStrokeStyle(3, 0x62b7bd, 0.65);
-      });
-      card.on(Phaser.Input.Events.POINTER_UP, () => {
-        if (narrationService.isPlaying()) return;
-        card
-          .setFillStyle(choice.correct ? 0x176456 : 0x704138, 1)
-          .setStrokeStyle(3, choice.correct ? 0x91e6a7 : 0xffb09d, 1);
-        feedback
-          .setText(
-            i18n.t(
-              choice.correct ? 'opening.photoConclusionCorrect' : 'opening.photoConclusionTryAgain',
-            ),
-          )
-          .setColor(choice.correct ? '#91e6a7' : '#ffb09d');
-        narrationService.play(choice.correct ? 'feedback-correct-v2' : 'feedback-try-again');
-        continueButton?.setVisible(choice.correct);
-        if (choice.correct && continueButton !== null) this.pulseTextButton(continueButton);
-      });
-    });
-    const narrationHighlight = createNarrationTextSequence(
-      this,
-      [[question], ...choiceTexts.map((choiceText) => [choiceText])],
-      {
-        // The choice cards sit at depth 3, so the translucent marker must be
-        // above their fills to remain visible behind the narrated labels.
-        depth: 6,
-        paddingX: 18,
-        paddingY: 12,
-      },
-    );
-    this.uiObjects.push(...narrationHighlight.targets);
-    continueButton = this.addButton(
-      GAME_WIDTH / 2,
-      835,
-      i18n.t('opening.photoConclusionContinue'),
-      true,
-    ).setVisible(false);
-    continueButton.setFontSize(30).setPadding(44, 19, 44, 19);
-    continueButton.on(Phaser.Input.Events.POINTER_UP, () => {
-      if (narrationService.isPlaying()) return;
-      this.stage = 'op02';
-      this.startWithNarration = true;
-      this.renderStage();
-    });
-    const back = this.addButton(330, 835, i18n.t('common.backStep'), false);
-    back.setFontSize(25).setPadding(28, 15, 28, 15);
-    back.on(Phaser.Input.Events.POINTER_UP, () => {
-      if (narrationService.isPlaying()) return;
-      this.photoIndex = PHOTO_KEYS.length - 1;
-      this.stage = 'photoReview';
-      this.renderStage();
-    });
-    const voiceButton = this.addButton(1490, 835, i18n.t('report.aiVoiceReplay'), false);
-    voiceButton.setFontSize(22).setPadding(24, 14, 24, 14);
-    const playConclusionNarration = (automatic = false): void => {
-      voiceButton.setText(i18n.t('report.aiVoicePlaying')).disableInteractive().setAlpha(0.72);
-      const accepted = this.playNarrationCue('opening-photo-conclusion', narrationHighlight, {
-        automatic,
-        onComplete: () =>
-          voiceButton
-            .setText(i18n.t('report.aiVoiceReplay'))
-            .setInteractive({ useHandCursor: true })
-            .setAlpha(1),
-        onError: () =>
-          voiceButton
-            .setText(i18n.t('report.aiVoiceRetry'))
-            .setInteractive({ useHandCursor: true })
-            .setAlpha(1),
-      });
-      if (!accepted) {
-        voiceButton
-          .setText(i18n.t('report.aiVoiceReplay'))
-          .setInteractive({ useHandCursor: true })
-          .setAlpha(1);
-      }
-    };
-    voiceButton.on(Phaser.Input.Events.POINTER_UP, () => playConclusionNarration(false));
-    playConclusionNarration(true);
   }
 
   private createPhotoHotspots(displayWidth: number, displayHeight: number): void {

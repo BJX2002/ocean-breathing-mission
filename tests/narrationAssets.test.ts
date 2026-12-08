@@ -7,7 +7,7 @@ const voices = ['can', 'pth', 'eng'] as const;
 
 describe('recorded narration assets', () => {
   it('ships every guided cue in Cantonese, Mandarin, and English', () => {
-    expect(Object.keys(narrationCues)).toHaveLength(51);
+    expect(Object.keys(narrationCues)).toHaveLength(52);
     for (const cueId of Object.keys(narrationCues)) {
       for (const voice of voices) {
         const audioPath = resolve(`public/runtime-public/audio/narration/${voice}/${cueId}.mp3`);
@@ -20,7 +20,7 @@ describe('recorded narration assets', () => {
     const scene = readFileSync(resolve('src/scenes/DiveScene.ts'), 'utf8');
     expect(narrationCues['opening-do-cause'].can).toContain('D O 就係溶解氧');
     expect(narrationCues['opening-do-cause'].can).toContain('真正嘅海洋學家');
-    expect(scene).toContain("this.playNarrationCue('report-today-gallery'");
+    expect(scene).toContain("const questionCue: NarrationCueId = 'report-compare-2'");
     expect(scene).toContain("this.playNarrationCue('dive-mission-brief'");
     expect(scene).not.toContain("this.playNarrationCue('report-food-lesson'");
     expect(scene).not.toContain("this.playNarrationCue('report-food-chain-v2'");
@@ -75,7 +75,7 @@ describe('recorded narration assets', () => {
     expect(narrationCues['lab-compare-sensor'].pth).toContain('多个地点');
     expect(narrationCues['lab-compare-sensor'].pth).toContain('多个深度');
     expect(narrationCues['feedback-correct-v2'].can).toContain('答對咗');
-    expect(scene).toContain('if (page >= questions.length) this.showDoBridge();');
+    expect(scene).toContain('this.showDoBridge();');
     expect(scene).not.toContain("requested === 'fish-oxygen'");
   });
 

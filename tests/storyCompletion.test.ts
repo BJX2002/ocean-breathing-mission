@@ -56,6 +56,25 @@ describe('investigation story and completion', () => {
     expect(cues['lab-ending'].can).toContain('唔會直接替海洋補氧');
   });
 
+  it('replays monitoring without losing the earned certificate', () => {
+    const lab = read('src/scenes/Chapter2LabScene.ts');
+    const method = read('src/scenes/MonitoringMethodPrototypeScene.ts');
+    expect(lab).toContain('this.scene.sleep();');
+    expect(lab).toContain('{ certificateReplay: true }');
+    expect(method).toContain('this.scene.wake(SceneKeys.Chapter2Lab)');
+    expect(zh['certificate.localScientist']).toContain('香港的海洋科學家');
+  });
+
+  it('keeps the dead-zone illustration cautious and cleans up narration', () => {
+    const story = read('src/ui/DeadZoneStory.ts');
+    expect(zh['deadZone.step2']).toContain('嚴重而持續');
+    expect(zh['deadZone.step2']).toContain('可能');
+    expect(zh['deadZone.note']).toContain('不代表所有生物');
+    expect(story).toContain('onSkip:');
+    expect(story).toContain('sequence.destroy()');
+    expect(story).not.toContain('mg/L');
+  });
+
   it('cleans up briefing narration when leaving and removes the pupil-facing editorial label', () => {
     const handoff = read('src/ui/StoryHandoff.ts');
     expect(handoff).toContain("root.once('destroy'");

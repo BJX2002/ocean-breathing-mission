@@ -25,6 +25,7 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   private methodIndex: MethodIndex = 0;
   private methodRoot: Phaser.GameObjects.Container | null = null;
   private inStory = false;
+  private certificateReplay = false;
   private visited = new Set<MethodIndex>();
   private timeCells: Phaser.GameObjects.Container[] = [];
   private timeResult: Phaser.GameObjects.Text | null = null;
@@ -43,8 +44,9 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     super(SceneKeys.MonitoringMethodPrototype);
   }
 
-  init(data?: { inStory?: boolean }): void {
+  init(data?: { inStory?: boolean; certificateReplay?: boolean }): void {
     this.inStory = data?.inStory === true;
+    this.certificateReplay = data?.certificateReplay === true;
     this.visited = new Set<MethodIndex>();
     this.methodButtons.length = 0;
     this.timers.length = 0;
@@ -70,7 +72,7 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
       this.clearTimers();
       narrationService.stop();
     });
-    this.showMethod(0);
+    this.showMethod(this.certificateReplay ? 2 : 0);
   }
 
   private createBackdrop(): void {
@@ -143,11 +145,19 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   }
 
   private createNavigation(): void {
-    new ResearchButton(this, 185, 1015, 290, 82, i18n.t('prototype.back'), {
-      tone: 'secondary',
-      allowDuringNarration: true,
-      onPress: () => this.returnToComparison(),
-    });
+    new ResearchButton(
+      this,
+      185,
+      1015,
+      290,
+      82,
+      i18n.t(this.certificateReplay ? 'certificate.back' : 'prototype.back'),
+      {
+        tone: 'secondary',
+        allowDuringNarration: true,
+        onPress: () => this.returnToComparison(),
+      },
+    );
     this.previousButton = new ResearchButton(
       this,
       1240,
@@ -952,6 +962,12 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
   }
 
   private returnToComparison(): void {
+    if (this.certificateReplay) {
+      narrationService.stop();
+      this.scene.stop();
+      this.scene.wake(SceneKeys.Chapter2Lab);
+      return;
+    }
     narrationService.stop();
     if (this.inStory) {
       this.scene.start(SceneKeys.Chapter2Lab, { entryScreen: 'comparison' });
