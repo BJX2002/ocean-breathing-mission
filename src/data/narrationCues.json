@@ -1,8 +1,8 @@
 {
   "opening-dive-handoff": {
-    "can": "歷史相片留低咗線索。依家，研究團隊需要你帶返今日嘅觀察。前往兩個固定調查點，睇下今日嘅海底。影低今日嘅相片，記錄見到嘅生物。帶記錄返研究船，比較線索，再搵證據。",
-    "pth": "历史照片留下了线索。现在，研究团队需要你带回今天的观察。前往两个固定调查点，看看今天的海底。拍摄今天的照片，记录看见的生物。带记录返回研究船，比较线索，再找证据。",
-    "eng": "The old photos gave us clues. Now the research team needs observations from today. Visit two survey stations. Observe the seabed today. Take photographs. Record the life you see. Return to the research vessel. Compare clues and seek evidence."
+    "can": "調查隊需要你嘅觀察！影低今日嘅海底，幫科學家搵出變化，再一齊探索監測低氧嘅方法。跟住發光標記，去灣口同內灣兩個調查點。將生物同周圍環境放入取景框，影低兩張相。返到研究船，再同以前嘅相片比較，搵出變化。",
+    "pth": "调查队需要你的观察！拍下今天的海底，帮科学家找出变化，再一起探索监测低氧的方法。跟着发光标记，前往湾口和内湾两个调查点。把生物和周围环境放进取景框，拍下两张照片。回到研究船，再和以前的照片比较，找出变化。",
+    "eng": "The team needs your observations! Photograph the seabed to help scientists spot changes, then explore ways to monitor low oxygen. Follow the glowing markers to two survey sites: the bay entrance and inner bay. Frame the organisms and their surroundings, then take two photos. Return to the research vessel and compare old and new photos."
   },
   "lab-product-handoff": {
     "can": "相片同一次讀數留低線索，但未必話到畀我哋知成晚發生咩事。船隻採樣，一次到訪可能錯過清晨變化。固定探頭能夠連續記錄，但需要處理附著同維護。新嘅監測設計，喺多個地點、多個深度，持續留低資料。",
@@ -20,9 +20,9 @@
     "eng": "Question: What change appears across both views? A: Fewer marine organisms are visible today. B: Everything looks the same."
   },
   "report-compare-2": {
-    "can": "問題：比較一次，就可以直接證明變化嘅原因嗎？A，唔可以，呢個只係線索，仲要收集更多證據。B，可以，一張相已經證明到原因。",
-    "pth": "问题：一次比较能直接证明变化的原因吗？A，不能，这只是线索，还要收集更多证据。B，可以，一张照片已经能证明原因。",
-    "eng": "Question: Does one comparison prove why the scene changed? A: No. It is a clue, and we need more evidence. B: Yes. One photo proves the cause."
+    "can": "每個地點左邊係以前嘅相，右邊係今日嘅相。比較生物同棲地，睇完就按下面發光嘅確認掣。兩個地點都比較完，就可以回答。問題：比較一次，就可以直接證明變化嘅原因嗎？A，唔可以，呢個只係線索，仲要收集更多證據。B，可以，一張相已經證明到原因。",
+    "pth": "每个地点左边是以前的照片，右边是今天的照片。比较生物和栖地，看完后按下方发光的确认按钮。两个地点都比较完，就可以回答。问题：一次比较能直接证明变化的原因吗？A，不能，这只是线索，还要收集更多证据。B，可以，一张照片已经能证明原因。",
+    "eng": "Each site has an older photo on the left and today’s photo on the right. Compare the organisms and habitat, then confirm below. Compare both sites before answering. Question: Does one comparison prove why the scene changed? A: No. It is a clue, and we need more evidence. B: Yes. One photo proves the cause."
   },
   "report-do-question": {
     "can": "問題：魚靠身體邊個部位，喺水入面取得氧氣？A，魚鰓。B，魚鱗。",
@@ -75,14 +75,14 @@
     "eng": "Question: What did the historical photographs record at both locations? A: Clearly visible marine organisms. B: No visible marine organisms."
   },
   "opening-do-cause": {
-    "can": "D O 就係溶解氧，即係溶喺水入面，俾魚同其他水中生物呼吸嘅氧氣。D O 持續下降，水中生物會呼吸困難。能夠移動嘅魚蝦可能離開；喺嚴重而且持續低氧時，部分魚類同難以逃離嘅底棲生物可能死亡，並可能形成缺氧區，俗稱死亡區。要留意，一次偏低讀數唔代表一定造成死亡；相片入面嘅生物變化，亦唔可以直接歸因於單一原因。真正嘅海洋學家會乘研究船返到海上，追查低氧喺幾時、邊度發生。接落嚟，你亦會由歷史相片出發，將一次觀察變成一套監測方法。",
-    "pth": "D O 就是溶解氧，也就是溶在水里、供鱼和其他水中生物呼吸的氧气。D O 持续下降，水中生物会呼吸困难。能移动的鱼虾可能离开；如果低氧严重而且持续，部分鱼类和难以逃离的底栖生物可能死亡，并可能形成缺氧区，俗称死亡区。请注意，一次偏低读数不代表一定造成死亡；照片中的生物变化，也不能直接归因于单一原因。真正的海洋学家会乘研究船回到海上，追查低氧在何时、何地发生。接下来，你也会从历史照片出发，把一次观察变成一套监测方法。",
-    "eng": "D O means dissolved oxygen: oxygen dissolved in water that fish and other aquatic life can breathe. If D O continues to fall, aquatic life struggles to breathe. Mobile fish and shrimp may leave. If low oxygen is severe and prolonged, some fish and benthic organisms that cannot easily escape may die, and a hypoxic zone, often called a dead zone, may form. One low reading does not mean death is inevitable, and visible changes in photographs cannot be assigned to one cause alone. Real oceanographers return to sea aboard research vessels to find when and where low oxygen occurs. Next, you will begin with historical photographs and turn one observation into a monitoring method."
+    "can": "D O 就係溶解氧，即係溶喺水入面，俾魚同其他水中生物呼吸嘅氧氣。D O 持續下降，水中生物會呼吸困難。能夠移動嘅魚蝦可能離開；喺嚴重而且持續低氧時，部分魚類同難以逃離嘅底棲生物可能死亡，並可能形成缺氧區，俗稱死亡區。單靠一次低氧讀數，唔可以判定生物死亡嘅原因。持續監測，先知道低氧喺幾時、邊度發生。",
+    "pth": "D O 就是溶解氧，也就是溶在水里、供鱼和其他水中生物呼吸的氧气。D O 持续下降，水中生物会呼吸困难。能移动的鱼虾可能离开；如果低氧严重而且持续，部分鱼类和难以逃离的底栖生物可能死亡，并可能形成缺氧区，俗称死亡区。单靠一次低氧读数，不能判定生物死亡的原因。持续监测，才能知道低氧在什么时候、什么地方发生。",
+    "eng": "D O means dissolved oxygen: oxygen dissolved in water that fish and other aquatic life can breathe. If D O continues to fall, aquatic life struggles to breathe. Mobile fish and shrimp may leave. If low oxygen is severe and prolonged, some fish and benthic organisms that cannot easily escape may die, and a hypoxic zone, often called a dead zone, may form. One low oxygen reading cannot establish why an organism died. Keep monitoring to find when and where oxygen is low."
   },
   "dive-mission-brief": {
-    "can": "而家先操控潛水員，跟住黃色光圈游到灣口。其他任務會喺需要嗰陣逐步出現。",
-    "pth": "现在先操控潜水员，跟着黄色光圈游到湾口。其他任务会在需要时逐步出现。",
-    "eng": "First, control the diver and follow the yellow target to the bay entrance. The other tasks will appear when you need them."
+    "can": "歡迎加入海洋調查隊！跟住黃色標記，去灣口同內灣影低海底。帶住兩張相返研究船，比較新舊相片，搵出變化。",
+    "pth": "欢迎加入海洋调查队！跟着黄色标记，前往湾口和内湾拍摄海底。带着两张照片返回研究船，比较新旧照片，找出变化。",
+    "eng": "Welcome to the ocean survey team! Follow the yellow markers and photograph the seabed at the bay entrance and inner bay. Bring both photos back to the research vessel and compare old and new photos to spot changes."
   },
   "report-food-lesson": {
     "can": "食物鏈表示邊個食邊個。能量由食物傳俾食佢嘅生物，所以箭嘴由食物指向取食者。請按照能量傳遞嘅順序，將三張卡拖到上面嘅空格。",
@@ -110,9 +110,9 @@
     "eng": "Chapter one showed a change, but not its cause. Step: drag each missing monitoring dimension onto the evidence it completes. Record: fourteen twenty, only one D O reading. Record: station two, only one fixed location. Record: surface five point eight milligrams per liter, no near-bed data. Survey tags: multiple depths, repeated time, and multiple sites. Tip: each record is incomplete in a different way. Read the clue before dragging."
   },
   "lab-experiment-guide": {
-    "can": "拼出感測膜測量 D O 的流程。步驟：拖入感測膜，讓光照射感測膜，再讀取光學變化並保存。這是原理模型，不是產品拆解。第一，拖入感測膜。第二，讓光照射感測膜。第三，讀取變化並上傳。",
-    "pth": "拼出感测膜测量 D O 的流程。步骤：拖入感测膜，让光照射感测膜，再读取光学变化并保存。这是原理模型，不是产品拆解。第一，拖入感测膜。第二，让光照射感测膜。第三，读取变化并上传。",
-    "eng": "Build the sensing-film D O measurement flow. Step: insert the film, let light shine on it, then read the optical change and save it. This is a principle model, not a product teardown. First, insert sensing film. Second, let light shine on the sensing film. Third, read the change and upload."
+    "can": "一齊製作新一代溶解氧傳感器啦！放入感測膜，再照光。傳感器就可以從光嘅變化測出水中氧氣，再記錄低。",
+    "pth": "一起制作新一代溶解氧传感器吧！放入感测膜，再照光。传感器就能从光的变化测出水中氧气，并记录下来。",
+    "eng": "Let's build a new-generation dissolved oxygen sensor! Place the sensing film, then shine light on it. The sensor uses changes in the light to measure oxygen in the water and records the result."
   },
   "lab-final-quiz-1": {
     "can": "下午有記錄，夜晚有記錄，清晨冇資料。能唔能夠話成晚都冇低氧？A，可以，下午嘅記錄已經代表成晚。B，唔可以，清晨仍然係證據缺口。",
@@ -130,24 +130,24 @@
     "eng": "Traditional fixed probes record continuously, but biofouling may affect them; faults require repair. Each fixed probe records one point continuously."
   },
   "lab-compare-sensor": {
-    "can": "新一代溶解氧傳感器可以在多個地點、多個深度連續記錄，紫外光有助抑制附著，而且薄膜可以更換。",
-    "pth": "新一代溶解氧传感器可以在多个地点、多个深度连续记录，紫外光有助于抑制附着，而且薄膜可以更换。",
+    "can": "新一代溶解氧傳感器可以在多個地點、多個深度連續記錄，紫外光有助抑制生物附著，而且薄膜可以更換。",
+    "pth": "新一代溶解氧传感器可以在多个地点、多个深度连续记录，紫外光有助于抑制生物附着，而且薄膜可以更换。",
     "eng": "Next-generation dissolved oxygen sensors can record continuously at multiple locations and depths. Ultraviolet light helps suppress fouling, and the film is replaceable."
   },
   "lab-demo-vessel": {
-    "can": "點一下發光深度，采水器就會落去採樣，帶返呢個時刻嘅記錄。等佢返到船上，再點下一個發光位置。完成三處後，時間會自動前進；亦可以提早按觀察這次部署。留意船離開後，夜晚同清晨仲有冇資料。",
-    "pth": "点一下发光深度，采水器就会下沉采样，带回这个时刻的记录。等它回到船上，再点下一个发光位置。完成三处后，时间会自动前进；也可以提前按观察这次部署。留意船离开后，夜晚和清晨还有没有资料。",
-    "eng": "Tap a glowing depth. The sampler lowers and brings back a record from this visit. Wait for it to return, then tap another glowing location. Time advances automatically after three points, or choose Observe deployment earlier. Watch for missing night and dawn records after the ship leaves."
+    "can": "點發光深度採樣，等采水器收返，再揀下一處。完成三處後，睇下船離開後仲有冇記錄。",
+    "pth": "点发光深度采样，等采水器收回，再选下一处。完成三处后，看看船离开后还有没有记录。",
+    "eng": "Tap a glowing depth to sample, wait for the sampler to return, then choose another spot. After all three, see whether records continue after the boat leaves."
   },
   "lab-demo-fixed": {
-    "can": "點發光位置，就會放低固定探頭。等佢放好，再點下一個位置。完成三處後，時間會自動前進；亦可以提早按觀察這次部署。綠點代表生物附著，運行完可以按清理。清理係保養，故障先需要維修。呢次模擬 C 點清晨有資料缺口，清理唔會補返過往資料。",
-    "pth": "点发光位置，就会放下固定探头。等它放好，再点下一个位置。完成三处后，时间会自动前进；也可以提前按观察这次部署。绿点代表生物附着，运行完可以按清理。清理是保养，故障才需要维修。这次模拟 C 点清晨有资料缺口，清理不会补回过去的资料。",
-    "eng": "Tap a glowing site to place a fixed probe. Wait for it to settle, then place another. Time advances after three points, or choose Observe deployment earlier. Green dots represent biofouling. Clean them after the run. Cleaning is maintenance; faults need repair. The simulated dawn gap at C remains: cleaning cannot recover past records."
+    "can": "點發光位置放探頭，放好後再揀下一處。完成三處後，睇下記錄係咪完整。綠點係生物附著，可以點嚟清理。",
+    "pth": "点发光位置放探头，放好后再选下一处。完成三处后，看看记录是否完整。绿点是生物附着，可以点击清理。",
+    "eng": "Tap a glowing spot to place a probe, wait for it to settle, then choose another spot. After all three, check whether the records are complete. Green dots are biological fouling; tap to clean them."
   },
   "lab-demo-sensor": {
-    "can": "點發光深度，放低節點，睇住佢連到記錄主機。等佢放好，再點下一個位置。完成三處後會自動觀察；亦可以提早按觀察這次部署。清晨結果會直接顯示。冇放近海床節點，就唔知道嗰度有冇低氧，可以重新試。感測器只會記錄，唔會增氧。紫外光有助抑制附著，但唔保證完全冇污染；感測薄膜可以更換。",
-    "pth": "点发光深度，放下节点，看它连到记录主机。等它放好，再点下一个位置。完成三处后会自动观察；也可以提前按观察这次部署。清晨结果会直接显示。没放近海床节点，就不知道那里有没有低氧，可以重新试。感测器只会记录，不会增氧。紫外光有助抑制附着，但不保证完全没有污染；感测薄膜可以更换。",
-    "eng": "Tap a glowing depth to deploy a node and connect it to the recorder. Wait for it to settle, then place another. Observation starts after three points, or choose Observe deployment earlier. Dawn results appear automatically. Without a near-bed node, conditions there remain unknown: try again. Sensors record; they do not add oxygen. UV helps suppress fouling without guaranteeing none. The sensing film is replaceable."
+    "can": "點發光深度放傳感器，放好後再揀下一處。完成三處後，睇下邊度出現清晨低氧。",
+    "pth": "点发光深度放传感器，放好后再选下一处。完成三处后，看看哪里出现清晨低氧。",
+    "eng": "Tap a glowing depth to place a sensor, wait for it to settle, then choose another spot. After all three, look for low oxygen at dawn."
   },
   "lab-deployment-guide": {
     "can": "第一步：選擇本輪工具。成功條件有三項：九個點都有設備，九個點資料完整，而且唔可以超出預算。",
@@ -160,9 +160,9 @@
     "eng": "The data is incomplete, so the trial did not pass. Trial review: one reading captures only one moment; missing data after a disconnection cannot be recovered; and a trial fails if it exceeds the budget or leaves gaps. Try a different tool next round."
   },
   "lab-sensor-unlock-guide": {
-    "can": "新工具係新一代溶解氧傳感器。水中氧氣會改變感測膜嘅光學訊號，讀取器再將變化轉成可以保存嘅 D O 數字。佢適合組成多點監測網，可以長期記錄；紫外光有助抑制附著，而感測膜亦可以更換。",
-    "pth": "新工具是新一代溶解氧传感器。水中氧气会改变感测膜的光学讯号，读取器再把变化转成可保存的 D O 数字。它适合组成多点监测网，可以长期记录；紫外光有助抑制附着，感测膜也可以更换。",
-    "eng": "The new tool is a next-generation dissolved oxygen sensor. Oxygen in water changes the sensing film's optical signal, and the reader converts that change into saved D O data. It supports long-term, multi-point monitoring. Ultraviolet light helps suppress fouling, and the film can be replaced."
+    "can": "製作完成！呢個設計可以長期監測，喺多個地點同深度記錄，特殊設計有助抑制生物附著，方便持續監測。",
+    "pth": "制作完成！这个设计可以长期监测，在多个地点和深度记录，特殊设计有助抑制生物附着，方便持续监测。",
+    "eng": "Build complete! This design supports long-term monitoring at multiple places and depths, with a special design helping suppress biofouling for ongoing monitoring."
   },
   "lab-deployment-result-failed": {
     "can": "資料唔完整，今輪調查未通過。本輪判讀只會讀出今次真正出現嘅問題。",
@@ -215,19 +215,19 @@
     "eng": "This point has a complete twenty-four-hour continuous record."
   },
   "lab-summary-1": {
-    "can": "第一，嚴重而且持續低氧，可能令水中生物呼吸困難；能移動嘅魚蝦可能離開，難以逃離嘅底棲生物可能受害。一次偏低讀數唔代表一定造成死亡。",
-    "pth": "第一，严重而且持续低氧，可能让水中生物呼吸困难；能移动的鱼虾可能离开，难以逃离的底栖生物可能受害。一次偏低读数不代表一定造成死亡。",
-    "eng": "First, severe and prolonged low oxygen may make breathing difficult for aquatic life. Mobile fish and shrimp may leave, while benthic organisms that cannot easily escape may be harmed. One low reading does not mean death is inevitable."
+    "can": "新一代溶解氧傳感器點樣幫助海洋？持續監測低氧。喺唔同地點同深度持續記錄，搵出低氧。",
+    "pth": "新一代溶解氧传感器如何帮助海洋？持续监测低氧。在不同地点和深度持续记录，找出低氧。",
+    "eng": "How can a new-generation dissolved oxygen sensor help the ocean? Monitor low oxygen. Record continuously at different places and depths to find low oxygen."
   },
   "lab-summary-2": {
-    "can": "第二，一張相或者一次讀數只係一個時刻。要比較時間、地點同深度，先至唔容易漏咗變化。",
-    "pth": "第二，一张照片或一次读数只是一个时刻。要比较时间、地点和深度，才不容易漏掉变化。",
-    "eng": "Second, one photo or reading captures only one moment. Compare time, place and depth so important changes are not missed."
+    "can": "抑制生物附著。紫外光有助抑制生物附著，設備仍然要定期檢查。",
+    "pth": "抑制生物附着。紫外光有助抑制生物附着，设备仍需定期检查。",
+    "eng": "Suppress biofouling. UV helps suppress biofouling; equipment still needs regular checks."
   },
   "lab-summary-3": {
-    "can": "第三，新一代溶解氧傳感器可以喺多個地點同深度連續記錄。紫外光有助抑制附著，而薄膜亦可以更換。",
-    "pth": "第三，新一代溶解氧传感器可以在多个地点和深度连续记录。紫外光有助于抑制附着，薄膜也可以更换。",
-    "eng": "Third, next-generation dissolved oxygen sensors record continuously across locations and depths. Ultraviolet light helps suppress fouling, and the film is replaceable."
+    "can": "支持海洋生物保護。監測資料幫助海洋保護，傳感器本身唔會增氧。",
+    "pth": "支持海洋生物保护。监测资料帮助海洋保护，传感器本身不会增氧。",
+    "eng": "Support marine life protection. Monitoring data helps protect the ocean; sensors do not add oxygen."
   },
   "lab-ending": {
     "can": "小小海洋科學家！今日，你好似香港嘅海洋科學家一樣，從觀察出發，用證據作判斷。從比較相片到分析監測線索，你練習咗海洋科學家嘅調查方法。感測器幫助監測、記錄同預警，唔會直接替海洋補氧。",
@@ -260,33 +260,43 @@
     "eng": "When low oxygen persists, mobile fish and shrimp may leave. Severe, prolonged low oxygen may kill bottom-dwelling animals that cannot escape. Such low-oxygen waters are often called dead zones."
   },
   "lab-result-vessel": {
-    "can": "你揀嘅深度留低咗到訪嗰陣嘅資料。船離開之後，夜晚同清晨發生咩事，仍然未知。",
-    "pth": "你选择的深度留下了到访时的资料。船离开之后，夜晚和清晨发生了什么，仍然未知。",
-    "eng": "Your chosen depths have records from the visit. After the boat leaves, night and dawn remain unknown."
+    "can": "只記錄咗到訪嗰刻，夜晚同清晨仍然未知。",
+    "pth": "只记录了到访时刻，夜晚和清晨仍然未知。",
+    "eng": "Only the visit was recorded; night and dawn remain unknown."
   },
   "lab-result-fixed": {
-    "can": "固定探頭可以連續記錄。今次模擬，C 點清晨有資料缺口。綠點代表生物附著，你可以點擊清理。",
-    "pth": "固定探头可以连续记录。本次模拟，C 点清晨有资料缺口。绿点代表生物附着，你可以点击清理。",
-    "eng": "Fixed probes can record continuously. In this simulation, site C has a dawn data gap. Green dots show biofouling. Tap to clean it."
+    "can": "今次模擬入面，C 點清晨缺少資料。",
+    "pth": "本次模拟中，C 点清晨缺少资料。",
+    "eng": "In this simulation, site C has no dawn data."
   },
   "lab-result-fixed-recorded": {
-    "can": "你揀嘅探頭留低咗下午、夜晚同清晨嘅記錄。綠點代表生物附著，你可以點擊清理。",
-    "pth": "你选择的探头留下了下午、夜晚和清晨的记录。绿点代表生物附着，你可以点击清理。",
-    "eng": "Your probes recorded afternoon, night and dawn. Green dots show biofouling. Tap to clean it."
+    "can": "下午、夜晚同清晨都有記錄。",
+    "pth": "下午、夜晚和清晨都有记录。",
+    "eng": "Afternoon, night and dawn all have records."
   },
   "lab-result-cleaned": {
-    "can": "生物附著已經清理，探頭可以繼續記錄。但之前漏咗嘅資料，唔會自動補返。",
-    "pth": "生物附着已经清理，探头可以继续记录。但之前漏掉的资料，不会自动补回来。",
-    "eng": "Biofouling is cleared and the probes can keep recording. But earlier missing data will not come back."
+    "can": "生物附著已清理，缺失嘅資料唔會補返。",
+    "pth": "生物附着已清理，缺失的资料不会补回。",
+    "eng": "Biological fouling is cleared, but missing data cannot be recovered."
   },
   "lab-result-sensor": {
-    "can": "近海床節點記錄到今次模擬嘅清晨低氧。連續資料幫我哋睇見變化。感測器負責記錄，唔會增氧。",
-    "pth": "近海床节点记录到本次模拟的清晨低氧。连续资料帮助我们看见变化。传感器负责记录，不会增氧。",
-    "eng": "The near-bed node recorded dawn low oxygen in this simulation. Continuous records help us see changes. Sensors record; they do not add oxygen."
+    "can": "今次模擬入面，近海床記錄到清晨低氧。",
+    "pth": "本次模拟中，近海床记录到清晨低氧。",
+    "eng": "In this simulation, the near-seabed sensor recorded low oxygen at dawn."
   },
   "lab-result-missing-depth": {
-    "can": "今次未放近海床節點，所以嗰度嘅溶氧仍然未知。重新選點，加返近海床節點再試。",
-    "pth": "这次没有放置近海床节点，所以那里的溶氧仍然未知。重新选点，加上近海床节点再试。",
-    "eng": "There is no near-bed node, so oxygen there remains unknown. Choose again and add a near-bed node."
+    "can": "近海床冇資料，補放一個傳感器再試。",
+    "pth": "近海床没有资料，补放一个传感器再试试。",
+    "eng": "There is no near-seabed data; add a sensor there and try again."
+  },
+  "opening-research-question": {
+    "can": "科學家想知道呢度嘅溶解氧，即係 D O，情況係點。海水夠唔夠氧？唔同時間同深度，又會唔會唔同呢？我哋先認識 D O，再落水觀察同影相，最後試用傳感器，追蹤睇唔見嘅變化。",
+    "pth": "科学家想知道这里的溶解氧，也就是 D O，情况怎么样。海水的氧气够不够？不同时间和深度会不会有变化？先认识 D O，再下水观察和拍照，最后试用传感器，追踪看不见的变化。",
+    "eng": "Scientists want to understand dissolved oxygen, or D O, here. Is there enough oxygen? Does it change with time and depth? First meet D O, then dive to observe and photograph, and finally try sensors to track invisible changes."
+  },
+  "opening-global-oxygen": {
+    "can": "二零零八年嘅研究已經發現，沿岸低氧區面積超過二十四萬五千平方公里，大約相當於三千四百萬個足球場咁大！科學家想搵到監測呢啲死亡區嘅方法。加入調查隊，一齊幫手搵線索啦！",
+    "pth": "二零零八年的研究已经发现，沿岸低氧区面积超过二十四万五千平方公里，大约相当于三千四百万个足球场那么大！科学家想找到监测这些死亡区的方法。加入调查队，一起来帮忙找线索吧！",
+    "eng": "A two thousand and eight study already found over two hundred and forty-five thousand square kilometres of coastal low-oxygen zones. That is roughly thirty-four million football pitches!Scientists are looking for ways to monitor these dead zones. Join the team and help find clues!"
   }
 }

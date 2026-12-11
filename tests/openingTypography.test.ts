@@ -1,43 +1,49 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-
-const openingSource = readFileSync(`${process.cwd()}/src/scenes/OpeningScene.ts`, 'utf8');
-
-describe('Chapter 1 archive typography', () => {
-  it('uses classroom-readable type for the archive and evidence panel', () => {
-    expect(openingSource).toMatch(/photoReviewTitle'[\s\S]*?fontSize: '54px'/);
-    expect(openingSource).toMatch(/photoReviewHint'[\s\S]*?fontSize: '28px'/);
-    expect(openingSource).toMatch(/photoHotspotTitle'[\s\S]*?fontSize: '36px'/);
-    expect(openingSource).toMatch(/photoHotspotDefault'[\s\S]*?fontSize: '26px'/);
-    expect(openingSource).toContain('const width = 542;');
-    expect(openingSource).toContain('const height = 700;');
+import context from '../src/data/globalOxygenContext.json';
+import zh from '../src/i18n/zh-Hant.json';
+const read = (path: string) => readFileSync(`${process.cwd()}/${path}`, 'utf8');
+describe('Streamlined opening and evidence comparison', () => {
+  it('opens with the approved film and keeps the research card as fallback', () => {
+    const source = read('src/scenes/OpeningScene.ts');
+    expect(source).toContain("'handoff.research'");
+    expect(source).toContain("'opening-research-question'");
+    expect(source).toContain('private renderDoCause()');
+    expect(source).not.toContain('renderPhotoReview');
+    expect(source).not.toContain('createDeadZoneStory');
+    expect(source).toMatch(/createOpeningFilm\(\s*this,/);
+    expect(source).toContain('createGlobalOxygenStory(this,');
   });
-
-  it('spaces the two enlarged archive tabs so they cannot overlap', () => {
-    expect(openingSource).toContain("const PHOTO_KEYS = ['cs-1', 'cs-3'] as const;");
-    expect(openingSource).toContain('const tabX = 560;');
-    expect(openingSource).toContain('tabX + index * 520');
-    expect(openingSource).toContain('tab.setFontSize(24).setPadding(26, 14, 26, 14)');
+  it('keeps the historical area and football conversion traceable, not a live total', () => {
+    expect(context.studyYear).toBe(2008);
+    expect(context.historicalNotLive).toBe(true);
+    expect(context.source).toContain('10.1126/science.1156401');
+    const millions =
+      context.affectedAreaKm2LowerBound / (context.pitchLengthM * context.pitchWidthM);
+    expect(Math.round(millions)).toBe(context.roundedPitchMillions);
+    expect(zh['globalOxygen.note']).toContain('2008');
+    expect(zh['globalOxygen.note']).toContain('105');
+    expect(zh['globalOxygen.note']).toContain('68');
   });
-
-  it('keeps the common conclusion beside the photos instead of another quiz', () => {
-    expect(openingSource).not.toContain('private renderPhotoConclusion()');
-    expect(openingSource).toContain(
-      "this.photoHotspotReactionText?.setText(i18n.t('opening.photoConclusionCorrect'))",
-    );
+  it('requires both pairs and returns from the first recap to the comparison', () => {
+    const source = read('src/scenes/DiveScene.ts');
+    expect(source).toContain('viewedStations.size < 2 || answered');
+    expect(source).toContain('if (index === 0) this.showPastPresentComparison();');
+    expect(source).toContain('const gallerySubtitle = add(');
+    expect(source).toMatch(/\[gallerySubtitle, questionText, \.\.\.choiceButtons/);
   });
-
-  it('uses the lower archive canvas instead of leaving a large empty footer', () => {
-    expect(openingSource).toContain('const viewportY = 540;');
-    expect(openingSource).toContain('viewportY + 30, 1080, 700');
-    expect(openingSource).toContain(".text(286, 875, i18n.t('common.tipLabel')");
-    expect(openingSource).toContain('const top = 220;');
+  it('follows two scale facts with a short invitation to help investigate', () => {
+    const source = read('src/ui/GlobalOxygenStory.ts');
+    expect(source).toContain('[1, 2, 3].map');
+    expect(zh['globalOxygen.step1']).toContain('24.5');
+    expect(zh['globalOxygen.step2']).toContain('3,400');
+    const cues = JSON.parse(read('src/data/narrationCues.json'));
+    expect(cues['opening-global-oxygen'].pth.length).toBeLessThan(120);
+    expect(zh['globalOxygen.step3']).toContain('加入調查隊');
   });
-
-  it('refreshes the final archive page immediately after the second clue is found', () => {
-    expect(openingSource).toContain('private areAllPhotoLocationsReviewed(): boolean');
-    expect(openingSource).toMatch(
-      /this\.photoIndex === PHOTO_KEYS\.length - 1[\s\S]*?this\.areAllPhotoLocationsReviewed\(\)[\s\S]*?delayedCall\(0, \(\) => \{[\s\S]*?this\.renderStage\(\)/,
-    );
+  it('uses written UI captions independently of spoken-language transcripts', () => {
+    const source = read('src/scenes/MonitoringMethodPrototypeScene.ts');
+    expect(source).toContain('i18n.t(`narrationCaption.${cue}`)');
+    expect(source).not.toContain('narrationService.getTranscript(cue)');
   });
 });

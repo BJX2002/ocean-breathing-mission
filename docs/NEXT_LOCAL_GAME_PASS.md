@@ -1,4 +1,95 @@
+## 2026-12-11 — concise experiment and method instructions
+
+- Applied approved shorter experiment copy and all three operation/result scripts.
+- Updated both UI locales and all three spoken languages; regenerated only the
+  ten affected cues (30 MP3s). Local production audio hashes match all 30 files.
+- Experiment highlights title, place-film, light and principle; the unspoken
+  third-step label is excluded. Retained the principle-simulation note.
+- Monitoring retains an educational-simulation footer and a visible sensor
+  no-oxygenation note. Product features are not repeated in operation narration.
+- Typecheck, lint, all 195 tests and production build pass. PC interaction and
+  1024 × 768 touch-layout checks use Edge; physical iPad Safari is unavailable.
+- User explicitly authorized publication of the updated, previously reviewed game.
+
+## 2026-12-11 — short briefing and spoken headings
+
+- After joining, Dive now gives three spoken sentences: welcome, photograph two
+  stations, return and compare photos. The heading and two body lines highlight
+  in sequence; the existing skip and start-survey controls remain.
+- Experiment and summary narration now begin with their main headings, with
+  matching highlight targets before the existing steps/takeaways.
+- Product reveal uses “特殊設計有助抑制生物附著”; English UI and all three
+  spoken languages match. Other approved UV explanations remain unchanged.
+- Regenerated only these four cues in can/pth/eng (12 MP3s).
+- Validation: typecheck, lint, 193 tests and production build pass. Browser checks
+  observed desktop briefing → dive, experiment heading highlight, and tablet-sized
+  summary heading + whole-group skip/unlock. No physical iPad Safari test.
+
+## 2026-12-11 — approved pacing pass
+
+- Before edits, archived and CRC-verified 469 source/test/document/runtime files in
+  `backups/before-shortening-20261211-110946.zip`. This captures the dirty working
+  version, not merely HEAD; excludes dependencies, secrets and archival art.
+- Global hypoxia story now leads directly into Dive. Its existing invitation remains;
+  the in-water first-step message and task HUD teach movement, framing and returning.
+- Sensor experiment is unchanged. Product reveal removes the repeated three-step
+  principle and shows the four existing advantages, with only spoken copy highlighted.
+- Summary has three short takeaways, retaining equipment checks and the fact that
+  sensors do not add oxygen. Six result variants use one sentence each. Completed
+  results allow immediate Continue or retry; replay remains available.
+- Regenerated only the ten changed cues in Cantonese, Mandarin and English (30 MP3s).
+- Compared common-path changed cues plus removed handoff against the backup using
+  ffprobe: Cantonese 134.3 → 55.0 seconds of source audio; Mandarin 100.7 → 42.9;
+  English 98.3 → 45.4. At 1.2× these save about 66 / 48 / 44 seconds respectively.
+  These are audio-only differences, not a measured full-game completion time.
+- Validation: typecheck, lint, 191 tests (36 files), production build passed.
+  Desktop reveal and tablet summary layouts checked; global invitation → direct Dive
+  transition and first-step prompt verified in Edge. Actual iPad Safari not tested.
+- Local preview: http://127.0.0.1:4183/ . No commit, push or deployment performed.
+
+## 2026-12-11 fouling terminology, principle highlights and mission invitation
+
+- Unified remaining Chinese UI and narration wording to 抑制生物附著 / 抑制生物附着. Regenerated six affected cues in all three spoken languages.
+- Experiment narration explicitly follows three step labels and the two-line principle note. Product reveal now includes its three principle cards in the narration highlight sequence.
+- Global scale retains the two short numerical facts, then invites pupils to join the survey team. The assignment explains how their observations help scientists investigate changes and explore low-oxygen monitoring. The approved OP film itself is unchanged.
+- Validation: typecheck, lint, 189 tests (35 files), production build and whitespace check passed. Source/runtime text scan found no remaining abbreviated Chinese suppression phrase. Edge desktop/tablet-size layout and moving experiment-note highlights verified; real iPad Safari not tested. Local changes only.
+
+## 2026-12-10 concise assignment and readable lab bubbles
+
+- Shortened the dive handoff lead and return-to-vessel card; condensed the DO caution and monitoring bridge. Updated English copy and regenerated only `opening-dive-handoff` and `opening-do-cause` in all three voices.
+- Fixed near-white text on pale workstation speech bubbles using dark text; shortened both workstations' hints, including locked/completed states. Added a minimum 4.5:1 text-contrast regression check.
+- Validation: typecheck, lint, 187 tests (35 files), production build passed. Edge 1280×720: revised DO copy, narration highlights, skip unlock and onward route checked. 1024×768: assignment layout and both workstation bubbles checked, including opening/closing the comparison. No game console errors observed (unrelated Zotero extension errors only). Real iPad Safari not tested. Local-only; no deployment.
+
+## 2026-12-10 approved opening film integration
+
+- Integrated the approved Cantonese, Mandarin and English OP previews into the first-chapter opening, selected by the menu voice setting. Runtime copies live in `public/runtime-public/assets/chapter1/opening-do/`; source films remain unchanged.
+- Natural completion and Skip opening lead directly to DO teaching. Autoplay blocking offers a play button; loading errors retain the static research-question fallback. Films retain their approved original timing.
+- Validation: typecheck, lint, 186 tests across 35 files, production build and diff whitespace check passed. Edge desktop: Cantonese playback and natural completion verified. 1024×768 landscape: English subtitles, skip button and transition verified. No game errors observed; unrelated Zotero extension errors remain. Real iPad Safari has not been tested.
+- Local preview: http://127.0.0.1:4183/ . No commit, push or deployment for this integration.
+
+## 2026-12-10 follow-up: film principle and concise global scale
+
+- New-sensor demo badge now reads「抑制生物附著」.
+- Summary cards use deliberate Traditional Chinese line breaks to keep punctuation with its sentence.
+- Principle title is「製作新一代溶解氧傳感器」; first step places sensing film, then illuminates it and reads/saves DO. Copy specifies the internal light source, not sunlight.
+- Global hypoxia introduction is two short beats: the 2008 area (>245,000 km²), then approximately 34 million football pitches. Source and conversion remain in the footer.
+- Regenerated only `lab-experiment-guide` and `opening-global-oxygen` in Cantonese, Mandarin and English.
+- Validation: typecheck, lint, all 179 tests (34 files), production build passed (existing chunk-size advisory only). Edge at 1280×720 and 1024×768: summary punctuation, experiment text and three-step interaction, global intro narration/highlights/natural completion checked. No game console errors; unrelated Zotero extension errors observed. Real iPad Safari and a fresh end-to-end three-method replay were not tested in this follow-up.
+- Local preview: http://127.0.0.1:4183/ . No commit or deployment in this follow-up.
+
 # Ocean 下一轮本地体验优化交接
+
+
+## 2026-12-10 流程精簡與傳感器重點
+
+- 按 20 張截圖重整：直接提出 DO 研究問題；保留 DO 五步教學；用歷史全球低氧規模與足球場示意取代獨立死亡區動畫。數據來源與換算見 `DEC10_CONTENT_SOURCES.md`，明示 2008 年研究，非即時總數。
+- 移除 OP1/OP2、前置歷史照片頁、取景器歷史縮圖、返船 DO 重複說明、快速問答第 3 題、第二章簡介與產品過場、Final Check 兩題和調查報告。原始影音與退役文案保留，未刪來源素材。
+- 潛水任務補充調查地點、拍攝內容及返船比對目的。返船同頁並列兩地的歷史／今日照片，每組確認顯示 ✓，再回答原因判斷題；第一題快速問答返回此比對頁。
+- 第二章直接進傳感器實驗，科學家初始位置在中央。實驗名稱與操作改為新一代溶解氧傳感器；固定探頭說明重新斷行。三種方法的畫面字幕獨立使用書面語，口語旁白保持語音語種。
+- 總結只介紹持續監測、耐生物污損／減少附著維護問題，以及支援低氧預警與海洋保護；總結直接領取證書。保留高光、兩次點按跳過及既有 1×（實際 1.2 倍）語速。
+- 更新 10 組旁白，生成粵語／普通話／英語共 30 個音檔。
+- 驗證：typecheck、lint、34 檔 177 項測試與 production build 通過（既有 chunk-size 提示）。Edge 在 1280×720、1024×768 檢查 DO、全球動畫、照片比較、傳感器實驗、工具比較、總結及證書；驗證兩組照片確認、問答返回、總結兩次點按跳過後直達證書。未完成實體 iPad Safari 或全程不使用 debug 的連續通關；瀏覽器背景分頁會延緩場景計時。
+- 本輪沒有提交、推送或部署。本地試玩 `http://127.0.0.1:4183/`。
 
 ## 2026-12-08 結果語音、完成標記與節奏
 

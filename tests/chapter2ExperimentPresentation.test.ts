@@ -30,6 +30,10 @@ describe('Chapter 2 experiment and product reveal', () => {
   );
 
   it('retains the sensing-film drag-and-drop experiment and narration route', () => {
+    expect(zh['lab.experimentTitle']).toBe('製作新一代溶解氧傳感器');
+    expect(zh['lab.dragFilm']).toContain('放置感測膜');
+    expect(zh['lab.scienceNote']).toContain('光照感測膜');
+    expect(zh['lab.scienceNote']).not.toContain('陽光');
     expect(source).toContain("requested === 'experiment'");
     expect(experiment).toContain("i18n.t('lab.dragFilm')");
     expect(experiment).toContain('setDraggable(film)');
@@ -40,12 +44,37 @@ describe('Chapter 2 experiment and product reveal', () => {
     expect(experiment).toContain('renderCoachmark(3);');
   });
 
-  it('keeps the three-step principle as a static explanation on reveal', () => {
-    expect(unlock).toContain("['01', 1030, 'lab.unlockPrincipleOxygen']");
-    expect(unlock).toContain("['02', 1290, 'lab.unlockPrincipleSignal']");
-    expect(unlock).toContain("['03', 1550, 'lab.unlockPrincipleData']");
-    expect(zh['lab.unlockPrincipleOxygen']).toContain('感測膜');
-    expect(en['lab.unlockPrincipleData']).toContain('DO data');
+  it('tracks the principle once, then highlights the product advantages', () => {
+    expect(experiment).toContain("text.text === i18n.t('lab.experimentTitle')");
+    expect(unlock).not.toContain('principleTexts');
+    expect(unlock).toContain('...advantageTexts,');
+  });
+
+  it('always names biological fouling explicitly in Chinese suppression copy', () => {
+    const cues = readFileSync(`${process.cwd()}/src/data/narrationCues.json`, 'utf8');
+    expect(JSON.stringify(zh)).not.toMatch(/抑制附[著着]/);
+    expect(cues).not.toMatch(/抑制附[著着]/);
+    expect(zh['lab.unlockAdvantageUv']).toContain('抑制生物附著');
+  });
+
+  it('keeps summary punctuation attached to its sentence', () => {
+    for (const key of [
+      'lab.summaryOceanBody',
+      'lab.summaryEvidenceBody',
+      'lab.summarySensorBody',
+    ]) {
+      const lines = zh[key]!.split('\n');
+      expect(lines.length).toBeGreaterThan(1);
+      for (const line of lines) {
+        expect(line).not.toMatch(/^[，。；]/);
+        expect(line.length).toBeLessThanOrEqual(15);
+      }
+    }
+  });
+
+  it('does not repeat the principle after completing the experiment', () => {
+    expect(unlock).not.toContain('lab.unlockPrinciple');
+    expect(unlock).toContain('lab.unlockAdvantagesHeading');
   });
 
   it('uses a balanced two-column unlock layout with a large product view', () => {
@@ -54,20 +83,20 @@ describe('Chapter 2 experiment and product reveal', () => {
     expect(unlock).toContain(".image(500, 560, 'chapter2-do-sensor-product')");
     expect(unlock).toContain('.setDisplaySize(470, 313)');
     expect(unlock).toContain('const columnDivider = this.add');
-    expect(unlock).toContain(".text(1290, 375, i18n.t('lab.unlockPrincipleHeading')");
+    expect(unlock).toContain(".text(1290, 390, i18n.t('lab.unlockAdvantagesHeading')");
   });
 
   it('shows all four confirmed product advantages without an unverified price claim', () => {
-    expect(unlock).toContain("[1130, 700, 'lab.unlockAdvantageLongTerm']");
-    expect(unlock).toContain("[1450, 700, 'lab.unlockAdvantageMultiPoint']");
-    expect(unlock).toContain("[1130, 810, 'lab.unlockAdvantageUv']");
-    expect(unlock).toContain("[1450, 810, 'lab.unlockAdvantageReplaceable']");
-    expect(unlock).toContain(".text(1290, 625, i18n.t('lab.unlockAdvantagesHeading')");
+    expect(unlock).toContain("[1130, 510, 'lab.unlockAdvantageLongTerm']");
+    expect(unlock).toContain("[1450, 510, 'lab.unlockAdvantageMultiPoint']");
+    expect(unlock).toContain("[1130, 710, 'lab.unlockAdvantageUv']");
+    expect(unlock).toContain("[1450, 710, 'lab.unlockAdvantageReplaceable']");
+    expect(unlock).toContain(".text(1290, 390, i18n.t('lab.unlockAdvantagesHeading')");
     expect(zh['lab.unlockAdvantageLongTerm']).toBe('長期監測');
     expect(zh['lab.unlockAdvantageMultiPoint']).toContain('多個地點');
     expect(zh['lab.unlockAdvantageMultiPoint']).toContain('多個深度');
-    expect(zh['lab.unlockAdvantageUv']).toContain('紫外光');
-    expect(zh['lab.unlockAdvantageReplaceable']).toContain('膜');
+    expect(zh['lab.unlockAdvantageUv']).toContain('特殊設計有助');
+    expect(zh['lab.unlockAdvantageReplaceable']).toContain('持續監測');
     expect(en['lab.unlockAdvantageLongTerm']).toBe('Long-term monitoring');
     expect(Object.values(zh).join(' ')).not.toContain('低成本多點');
   });
@@ -77,5 +106,13 @@ describe('Chapter 2 experiment and product reveal', () => {
     expect(source).toContain('Math.min(window.devicePixelRatio || 1, 2)');
     expect(source).toContain('object.setResolution(resolution)');
     expect(source).toContain('object.list.forEach(sharpen)');
+  });
+});
+
+describe('spoken page headings', () => {
+  it('highlights the summary heading before the first takeaway', () => {
+    const source = readFileSync(`${process.cwd()}/src/scenes/Chapter2LabScene.ts`, 'utf8');
+    expect(source).toContain("text.text === i18n.t('lab.summaryTitle')");
+    expect(source).toContain('index === 0 ? [summaryTitleTargets] : []');
   });
 });

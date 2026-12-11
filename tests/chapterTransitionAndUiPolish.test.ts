@@ -12,7 +12,9 @@ describe('chapter selection reliability and requested UI polish', () => {
     expect(menu).toContain('if (this.chapterTransitionStarted) return;');
     expect(menu).toContain('this.input.enabled = false;');
     expect(menu).toContain('this.time.delayedCall(0, () => {');
-    expect(lab).toContain("init(data?: { entryScreen?: 'lab-intro' | 'comparison' | 'summary' }): void");
+    expect(lab).toContain(
+      "init(data?: { entryScreen?: 'lab-intro' | 'comparison' | 'summary' }): void",
+    );
     expect(lab).toContain('this.modalRoot = null;');
     expect(lab).toContain('this.zones.length = 0;');
     expect(lab).toContain('this.input.enabled = true;');
@@ -21,7 +23,7 @@ describe('chapter selection reliability and requested UI polish', () => {
 
   it('enlarges the scientist to 1.8 times the previous display size', () => {
     expect(lab).toContain('.setDisplaySize(684, 684)');
-    expect(lab).toContain('.ellipse(330, FLOOR_Y - 8, 190, 28');
+    expect(lab).toContain('.ellipse(960, FLOOR_Y - 8, 190, 28');
   });
 
   it('gives the deployment tool column breathing room and guides the introductory text', () => {
@@ -37,15 +39,12 @@ describe('chapter selection reliability and requested UI polish', () => {
     expect(lab).toContain('createNarrationTextSequence(');
     expect(lab).toContain('onProgress: (progress) => introTextMarker?.setProgress(progress)');
     expect(lab).toContain('.rectangle(318, 318, 292, 58');
-    expect(lab).toContain("this.addModalButton(root, 440, 836, 250, i18n.t('common.backStep')");
-    expect(lab).toContain('{ x: 960, y: 488, width: 1260, height: 625 }');
     expect(lab).toContain("new URL('audio/sfx/budget-alarm.mp3', document.baseURI)");
     expect(lab).toContain('webkitAudioContext');
   });
 
   it('uses large option labels and roomier answer cards across both chapters', () => {
     expect((dive.match(/fontSize: '29px'/g) ?? []).length).toBeGreaterThanOrEqual(3);
-    expect((lab.match(/fontSize: '29px'/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(dive).toContain(
       '.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 1480, 720, 0x0a2a43, 0.99)',
     );
@@ -53,10 +52,6 @@ describe('chapter selection reliability and requested UI polish', () => {
     expect(dive).toContain('610 + choiceIndex * 700');
     expect(dive).toMatch(/620,\s+140,/);
     expect(dive).toContain('fontSize: 28, lineSpacing: 8');
-    expect(lab).toContain('createResearchSurface(this, 960, 470, 1240, 150');
-    expect(lab).toContain('630 + index * 660');
-    expect(lab).toMatch(/620,\s+140,/);
-    expect(lab).toContain('fontSize: 26, lineSpacing: 8');
   });
 
   it('keeps the longest Chapter 1 answer on two balanced lines', () => {
@@ -65,19 +60,13 @@ describe('chapter selection reliability and requested UI polish', () => {
       '"report.recap.q3a": "不能；照片只能顯示生物變少，\\n不能證明低氧是唯一原因"',
     );
     expect(zh).toContain('"report.compareNeedEvidence": "不能。這只是線索，\\n還要收集更多證據。"');
-    expect(zh).toContain(
-      '"lab.finalQuizSensorA": "比較其他地點和深度，\\n持續記錄並檢查感測膜。"',
-    );
+    expect(zh).toContain('"lab.finalQuizSensorA": "比較其他地點和深度，\\n持續記錄並檢查感測膜。"');
   });
 
   it('balances the sensing-film description without leaving an orphan period', () => {
     const zh = read('src/i18n/zh-Hant.json');
-    expect(zh).toContain(
-      '"lab.compareSensorMethodBody": "多個地點、多個深度、連續記錄。"',
-    );
-    expect(zh).toContain(
-      '"lab.compareSensorMethodTag": "紫外光有助抑制附著 · 感測薄膜可替換"',
-    );
+    expect(zh).toContain('"lab.compareSensorMethodBody": "多個地點、多個深度、連續記錄。"');
+    expect(zh).toContain('"lab.compareSensorMethodTag": "紫外光有助抑制生物附著 · 感測薄膜可替換"');
   });
 });
 

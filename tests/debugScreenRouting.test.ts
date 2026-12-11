@@ -20,7 +20,7 @@ describe('visual QA screen routing', () => {
     expect(diveSource).toContain('/^viewfinder([12])$/');
     expect(openingSource).not.toContain("'viewfinder3'");
     expect(openingSource).not.toContain("'food-chain'");
-    expect(openingSource).toContain("requestedScreen === 'do-cause'");
+    expect(openingSource).toContain("screen === 'do-cause'");
     expect(openingSource).not.toContain("'fish-oxygen'");
   });
 

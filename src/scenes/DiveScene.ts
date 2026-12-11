@@ -150,7 +150,6 @@ export class DiveScene extends Phaser.Scene {
   private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private lessonOverlayObjects: Phaser.GameObjects.GameObject[] = [];
   private lessonOverlayTimers: Phaser.Time.TimerEvent[] = [];
-  private doBridgeNarrationPlayed = false;
   // Kept only for backwards compatibility with the dormant legacy fish-gills
   // method; that page is no longer reachable from the experience.
   private fishGillsNarrationVisit = 0;
@@ -253,7 +252,6 @@ export class DiveScene extends Phaser.Scene {
     this.fieldTaskIndex = 0;
     this.observedSpecies.clear();
     this.pendingObservationReview = null;
-    this.doBridgeNarrationPlayed = false;
     this.directDragPointerId = null;
     this.directDragTarget = null;
     this.directDragOffset.set(0, 0);
@@ -266,7 +264,6 @@ export class DiveScene extends Phaser.Scene {
       'report-do-bridge',
       'report-recap-1',
       'report-recap-2',
-      'report-recap-3',
       'feedback-correct-v2',
       'feedback-try-again',
     ]);
@@ -325,11 +322,9 @@ export class DiveScene extends Phaser.Scene {
     const debugScreenRequested =
       gameState.debugMode && map !== null ? this.applyDebugScreenRequest(map) : false;
 
-    // The controls briefing is the final beat of the opening sequence. Show it
-    // every time Chapter 1 is deliberately started so saved progress never
-    // causes the player to miss the actual instructions.
-    // The animated assignment already plays before entering the water.
+    // Briefly introduce the two-photo mission before contextual movement guidance.
     if (gameState.selectedChapter === 1 && !debugScreenRequested) {
+      this.showMissionBriefing();
       gameState.tutorialSeen = true;
       saveService.save(gameState.toSave());
     }
@@ -479,7 +474,7 @@ export class DiveScene extends Phaser.Scene {
       this.time.delayedCall(180, () => this.showChapter1Recap());
       return true;
     }
-    if (['report', 'do'].includes(requested ?? '')) {
+    if (['report', 'do', 'archive', 'photo-conclusion'].includes(requested ?? '')) {
       this.time.delayedCall(120, () => {
         this.completeChapter1();
         if (requested === 'report' && this.registry.get('__legacyComparison') === true) {
@@ -488,7 +483,7 @@ export class DiveScene extends Phaser.Scene {
         if (requested === 'do') {
           this.time.delayedCall(80, () => {
             this.setReportOverlayVisible(false);
-            this.showDoBridge();
+            this.showChapter1Recap();
           });
         }
       });
@@ -664,11 +659,6 @@ export class DiveScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(3003);
-    const narrationHighlight = this.add
-      .rectangle(cx, 475, 1180, 170, 0xf0c95a, 0.02)
-      .setStrokeStyle(4, Palette.gold, 0.88)
-      .setDepth(3002)
-      .setVisible(false);
     const body = this.add
       .text(cx, 475, i18n.t('dive.missionBriefBody'), {
         fontFamily: 'sans-serif',
@@ -681,6 +671,12 @@ export class DiveScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(3003);
+    const narrationHighlight = createNarrationTextSequence(this, [[title], [body]], {
+      depth: 3004,
+      paddingX: 12,
+      paddingY: 7,
+    });
+    title.once('destroy', () => narrationHighlight.destroy());
     const progress = this.add
       .text(cx, 610, i18n.t('dive.missionBriefProgress'), {
         fontFamily: 'sans-serif',
@@ -720,7 +716,7 @@ export class DiveScene extends Phaser.Scene {
       panel,
       eyebrow,
       title,
-      narrationHighlight,
+      ...narrationHighlight.targets,
       body,
       progress,
       start.root,
@@ -1388,7 +1384,7 @@ export class DiveScene extends Phaser.Scene {
           .setOrigin(0.5)
           .setDepth(4104),
       );
-      add(
+      const gallerySubtitle = add(
         this.add
           .text(GAME_WIDTH / 2, 185, i18n.t('report.todayGallerySubtitle'), {
             fontFamily: 'sans-serif',
@@ -1406,10 +1402,10 @@ export class DiveScene extends Phaser.Scene {
         objects.push(
           ...this.createTodayPhotoCard(
             stationId,
-            700 + index * 520,
-            405,
-            410,
-            270,
+            570 + index * 780,
+            435,
+            660,
+            250,
             4102,
             `${index + 1} · ${i18n.t(`dive.station${stationNumber}`)}`,
             viewedStations.has(stationId),
@@ -1437,7 +1433,7 @@ export class DiveScene extends Phaser.Scene {
         const questionCue: NarrationCueId = 'report-compare-2';
         galleryProgress = add(
           this.add
-            .text(960, 580, '', {
+            .text(960, 625, '', {
               fontFamily: 'sans-serif',
               fontSize: '21px',
               color: '#f0c95a',
@@ -1450,7 +1446,7 @@ export class DiveScene extends Phaser.Scene {
           this.add
             .text(
               GAME_WIDTH / 2,
-              640,
+              690,
               `${i18n.t('common.questionLabel')} ${i18n.t(current.question)}`,
               {
                 fontFamily: 'sans-serif',
@@ -1466,7 +1462,7 @@ export class DiveScene extends Phaser.Scene {
         );
         add(
           this.add
-            .text(520, 705, i18n.t('common.optionsLabel'), {
+            .text(520, 745, i18n.t('common.optionsLabel'), {
               fontFamily: 'sans-serif',
               fontSize: '29px',
               color: '#f0c95a',
@@ -1510,7 +1506,7 @@ export class DiveScene extends Phaser.Scene {
           const button = new ResearchButton(
             this,
             670 + choiceIndex * 580,
-            800,
+            835,
             530,
             110,
             `${choiceIndex === 0 ? 'A' : 'B'}. ${i18n.t(choice)}`,
@@ -1535,7 +1531,7 @@ export class DiveScene extends Phaser.Scene {
             const advance = (): void => {
               if (advanced) return;
               advanced = true;
-              this.showDoBridge();
+              this.showChapter1Recap();
             };
             const accepted = this.playNarrationCue('feedback-correct-v2', button.root, {
               hideHighlightWhenIdle: false,
@@ -1547,7 +1543,9 @@ export class DiveScene extends Phaser.Scene {
         });
         const questionSequence = createNarrationTextSequence(
           this,
-          [questionText, ...choiceButtons.map((button) => button.label)].map((target) => [target]),
+          [gallerySubtitle, questionText, ...choiceButtons.map((button) => button.label)].map(
+            (target) => [target],
+          ),
           { depth: 4106 },
         );
         objects.push(...(questionSequence.targets as Phaser.GameObjects.Graphics[]));
@@ -1572,133 +1570,74 @@ export class DiveScene extends Phaser.Scene {
     alreadyViewed: boolean,
     onViewed: () => void,
   ): Phaser.GameObjects.GameObject[] {
-    const todayObjects: Phaser.GameObjects.GameObject[] = [];
-    const currentPhotoKey = currentPhotoKeyForStation(stationId);
-    const currentPhoto =
-      currentPhotoKey === null
-        ? null
-        : this.addHistoricalPhoto(currentPhotoKey, x, y, width - 18, height - 18, depth + 3);
-    if (currentPhoto !== null) {
-      todayObjects.push(currentPhoto);
-    } else {
-      todayObjects.push(
-        ...this.createViewfinderEnvironment(
-          stationId,
-          x - width / 2,
-          y - height / 2,
-          width,
-          height,
-          depth,
-          false,
-        ),
-      );
-      const scale = 0.42;
-      for (const spec of this.getViewfinderPhotos(stationId)) {
-        if (!this.textures.exists(spec.key)) continue;
-        const image = this.add
-          .image(x + spec.offsetX * scale, y + spec.offsetY * scale, spec.key)
-          .setDisplaySize(spec.width * scale, spec.height * scale)
-          .setDepth(depth + 3);
-        if (this.shouldFlipViewfinderSpecies(spec.speciesId)) image.setFlipX(true);
-        todayObjects.push(image);
-      }
-    }
     const objects: Phaser.GameObjects.GameObject[] = [];
-    const frame = createResearchSurface(this, x, y, width + 18, height + 18, {
-      depth: depth - 1,
-      fill: Palette.paper,
-      border: Palette.accentSoft,
-      borderAlpha: 0.72,
-      radius: 18,
-      shadow: true,
+    const frame = createResearchSurface(this, x, y, width + 24, height + 80, {
+      depth,
+      fill: Palette.cardSoft,
+      border: Palette.gold,
+      borderAlpha: 0.9,
     });
-    objects.push(frame, ...todayObjects);
-
-    const historyKey = historicalPhotoKeyForStation(stationId);
-    let historyImage: Phaser.GameObjects.Image | null = null;
-    if (historyKey !== null && this.textures.exists(historyKey)) {
-      historyImage = this.addHistoricalPhoto(historyKey, x, y, width - 18, height - 18, depth + 3);
-      historyImage?.setVisible(false);
-      if (historyImage !== null) objects.push(historyImage);
-    }
-
-    const eraBadge = this.add
-      .text(x + width / 2 - 18, y - height / 2 + 18, i18n.t('report.photoToggleToday'), {
-        fontFamily: 'sans-serif',
-        fontSize: '20px',
-        color: '#ffffff',
-        fontStyle: 'bold',
-        backgroundColor: '#1c7a74dd',
-        padding: { x: 15, y: 8 },
-      })
-      .setOrigin(1, 0)
-      .setDepth(depth + 5);
-    const toggleHint = this.add
-      .text(x, y + height / 2 - 16, inputPrompt(this, 'report.photoToggleHint'), {
-        fontFamily: 'sans-serif',
-        fontSize: '19px',
-        color: '#ffffff',
-        backgroundColor: '#04121fcc',
-        padding: { x: 15, y: 8 },
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(depth + 5);
-    const hitArea = this.add
-      .rectangle(x, y, width, height, 0xffffff, 0.001)
-      .setDepth(depth + 6)
-      .setInteractive({ useHandCursor: true });
-    const viewedBadge = this.add
-      .text(x - width / 2 + 18, y - height / 2 + 18, '✓', {
-        fontFamily: 'sans-serif',
-        fontSize: '21px',
-        color: '#07251f',
-        backgroundColor: '#91e6a7',
-        padding: { x: 9, y: 4 },
-        fontStyle: 'bold',
-      })
-      .setDepth(depth + 7)
-      .setVisible(alreadyViewed);
-    let showingHistory = false;
-    let viewed = alreadyViewed;
-    hitArea.on(Phaser.Input.Events.POINTER_UP, () => {
-      if (historyImage === null) return;
-      if (!viewed) {
-        viewed = true;
-        viewedBadge.setVisible(true);
-        onViewed();
+    objects.push(frame);
+    const keys = [historicalPhotoKeyForStation(stationId), currentPhotoKeyForStation(stationId)];
+    keys.forEach((key, index) => {
+      const photoX = x + ((index === 0 ? -1 : 1) * width) / 4;
+      if (key !== null && key !== undefined) {
+        const image = this.addHistoricalPhoto(
+          key,
+          photoX,
+          y,
+          width / 2 - 20,
+          height - 30,
+          depth + 1,
+        );
+        if (image !== null) objects.push(image);
       }
-      showingHistory = !showingHistory;
-      todayObjects.forEach((object) => {
-        const visibleObject = object as Phaser.GameObjects.GameObject & {
-          setVisible(value: boolean): Phaser.GameObjects.GameObject;
-        };
-        visibleObject.setVisible(!showingHistory);
-      });
-      historyImage?.setVisible(showingHistory);
-      eraBadge
-        .setText(i18n.t(showingHistory ? 'report.photoToggleHistory' : 'report.photoToggleToday'))
-        .setBackgroundColor(showingHistory ? '#9a7425dd' : '#1c7a74dd');
+      objects.push(
+        this.add
+          .text(
+            photoX,
+            y - height / 2 - 12,
+            i18n.t(index === 0 ? 'report.photoToggleHistory' : 'report.photoToggleToday'),
+            {
+              fontFamily: 'sans-serif',
+              fontSize: '23px',
+              color: '#fff3bf',
+            },
+          )
+          .setOrigin(0.5)
+          .setDepth(depth + 2),
+      );
     });
-
     objects.push(
       this.add
-        .rectangle(x, y, width, height, 0xffffff, 0)
-        .setStrokeStyle(3, 0x75dcd6, 0.75)
-        .setDepth(depth + 4),
-      this.add
-        .text(x, y - height / 2 - 26, title, {
+        .text(x, y - height / 2 - 70, title, {
           fontFamily: 'sans-serif',
-          fontSize: '22px',
+          fontSize: '27px',
           color: Palette.textLight,
           fontStyle: 'bold',
         })
         .setOrigin(0.5)
-        .setDepth(depth + 4),
-      eraBadge,
-      toggleHint,
-      viewedBadge,
-      hitArea,
+        .setDepth(depth + 2),
     );
+    const confirm = new ResearchButton(
+      this,
+      x,
+      y + height / 2 + 12,
+      360,
+      48,
+      i18n.t(alreadyViewed ? 'report.compared' : 'report.confirmComparison'),
+      {
+        tone: alreadyViewed ? 'secondary' : 'primary',
+        fontSize: 22,
+        depth: depth + 3,
+      },
+    );
+    confirm.setEnabled(!alreadyViewed);
+    confirm.onPress(() => {
+      confirm.setText(i18n.t('report.compared')).setTone('secondary').setEnabled(false);
+      onViewed();
+    });
+    objects.push(confirm.root);
     return objects;
   }
 
@@ -1896,7 +1835,7 @@ export class DiveScene extends Phaser.Scene {
           this.time.delayedCall(520, () => {
             if (page === questions.length - 1) {
               clear();
-              this.showDoBridge();
+              this.showChapter1Recap();
             } else {
               page += 1;
               render();
@@ -1928,11 +1867,6 @@ export class DiveScene extends Phaser.Scene {
         choices: ['report.recap.q2a', 'report.recap.q2b'],
         correct: 1,
       },
-      {
-        question: 'report.recap.q3',
-        choices: ['report.recap.q3a', 'report.recap.q3b'],
-        correct: 0,
-      },
     ];
     let index = 0;
     let transitioning = false;
@@ -1949,7 +1883,7 @@ export class DiveScene extends Phaser.Scene {
       };
       const current = questions[index] ?? questions[0];
       if (current === undefined) return;
-      const questionCue = ['report-recap-1', 'report-recap-2', 'report-recap-3'] as const;
+      const questionCue = ['report-recap-1', 'report-recap-2'] as const;
       const activeQuestionCue = questionCue[index] ?? 'report-recap-1';
       add(
         this.add
@@ -2146,7 +2080,7 @@ export class DiveScene extends Phaser.Scene {
       );
       back.on(Phaser.Input.Events.POINTER_UP, () => {
         if (transitioning) return;
-        if (index === 0) this.showDoBridge();
+        if (index === 0) this.showPastPresentComparison();
         else {
           index -= 1;
           render();
@@ -2327,7 +2261,7 @@ export class DiveScene extends Phaser.Scene {
           if (!accepted) unlockAnswers();
           return;
         }
-        const advance = (): void => this.showDoBridge();
+        const advance = (): void => this.showChapter1Recap();
         const accepted = this.playNarrationCue('feedback-correct-v2', button.root, {
           hideHighlightWhenIdle: false,
           onComplete: advance,
@@ -2386,185 +2320,6 @@ export class DiveScene extends Phaser.Scene {
     voiceButton.onPress(() => playQuestionNarration(false));
     this.lessonOverlayObjects = objects;
     playQuestionNarration(true);
-    this.sharpenVisibleText();
-  }
-
-  private showDoBridge(): void {
-    this.destroyLessonOverlay();
-    this.setReportOverlayVisible(false);
-    const dim = this.add
-      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x02060c, 0.99)
-      .setOrigin(0)
-      .setDepth(3000)
-      .setInteractive();
-    const panel = createResearchSurface(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 1460, 860, {
-      depth: 3001,
-      goldRail: true,
-    });
-    const title = this.add
-      .text(GAME_WIDTH / 2, 150, i18n.t('report.doBridgeTitle'), {
-        fontFamily: 'sans-serif',
-        fontSize: '44px',
-        color: Palette.textLight,
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5)
-      .setDepth(3002);
-    const definition = this.add
-      .text(GAME_WIDTH / 2, 225, i18n.t('report.doBridgeDefinition'), {
-        fontFamily: 'sans-serif',
-        fontSize: '27px',
-        color: '#d8f5f4',
-        align: 'center',
-        lineSpacing: 8,
-        wordWrap: { width: 1060, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5)
-      .setDepth(3002);
-    const conceptCards: Phaser.GameObjects.GameObject[] = [];
-    const conceptTexts: Phaser.GameObjects.Text[] = [];
-    const conceptData = [
-      { x: 600, iconKey: 'report.doBridgeTankIcon', key: 'report.doBridgeTank', color: 0x15506a },
-      { x: 960, iconKey: 'report.doBridgeWaterIcon', key: 'report.doBridgeWater', color: 0x1b6753 },
-      { x: 1320, iconKey: 'report.doBridgeLowIcon', key: 'report.doBridgeLow', color: 0x6a4930 },
-    ] as const;
-    conceptData.forEach((concept) => {
-      const card = createResearchSurface(this, concept.x, 380, 310, 150, {
-        depth: 3001,
-        fill: concept.color,
-        border: Palette.accentSoft,
-        borderAlpha: 0.55,
-        radius: 18,
-        shadow: false,
-      });
-      const icon = this.add
-        .text(concept.x, 345, i18n.t(concept.iconKey), {
-          fontFamily: 'monospace',
-          fontSize: '28px',
-          color: '#ffffff',
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5)
-        .setDepth(3002);
-      const label = this.add
-        .text(concept.x, 405, i18n.t(concept.key), {
-          fontFamily: 'sans-serif',
-          fontSize: '19px',
-          color: '#e9fbff',
-          fontStyle: 'bold',
-          align: 'center',
-          lineSpacing: 4,
-          wordWrap: { width: 268, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5)
-        .setDepth(3002);
-      conceptCards.push(card, icon, label);
-      conceptTexts.push(icon, label);
-    });
-    const consequence = this.add
-      .text(GAME_WIDTH / 2, 535, i18n.t('report.doBridgeConsequence'), {
-        fontFamily: 'sans-serif',
-        fontSize: '24px',
-        color: '#fff0c2',
-        fontStyle: 'bold',
-        align: 'center',
-        lineSpacing: 7,
-        backgroundColor: '#3b2b1db8',
-        padding: { x: 24, y: 14 },
-        wordWrap: { width: 1200, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5)
-      .setDepth(3002);
-    const problem = this.add
-      .text(GAME_WIDTH / 2, 660, i18n.t('report.doBridgeProblem'), {
-        fontFamily: 'sans-serif',
-        fontSize: '22px',
-        color: '#ffd873',
-        align: 'center',
-        backgroundColor: '#3c351faa',
-        padding: { x: 26, y: 14 },
-        wordWrap: { width: 1080, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5)
-      .setDepth(3002);
-    const solution = this.add
-      .text(GAME_WIDTH / 2, 750, i18n.t('report.doBridgeSolution'), {
-        fontFamily: 'sans-serif',
-        fontSize: '24px',
-        color: '#bfffee',
-        align: 'center',
-        backgroundColor: '#123c50aa',
-        padding: { x: 30, y: 18 },
-        wordWrap: { width: 1000, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5)
-      .setDepth(3002);
-    const narrationHighlight = createNarrationTextSequence(
-      this,
-      [[title, definition], conceptTexts, [consequence], [problem], [solution]],
-      { depth: 3001.5, paddingX: 8, paddingY: 4 },
-    );
-    const button = new ResearchButton(this, 1280, 900, 360, 64, i18n.t('report.startRecap'), {
-      tone: 'primary',
-      fontSize: 24,
-      depth: 3003,
-    });
-    button.onPress(() => this.showChapter1Recap());
-    const voiceButton = new ResearchButton(
-      this,
-      860,
-      900,
-      300,
-      64,
-      i18n.t('report.doBridgeVoiceReplay'),
-      { tone: 'secondary', fontSize: 22, depth: 3003 },
-    );
-    const playRequiredNarration = (automatic = false): void => {
-      if (narrationService.isPlaying()) return;
-      voiceButton.setText(i18n.t('report.doBridgeVoicePlaying')).setEnabled(false);
-      const started = this.playNarrationCue('report-do-bridge', narrationHighlight, {
-        automatic,
-        hideHighlightWhenIdle: true,
-        onComplete: () => {
-          voiceButton.setText(i18n.t('report.doBridgeVoiceReplay')).setEnabled(true);
-        },
-        onError: () => {
-          voiceButton.setText(i18n.t('report.doBridgeVoiceRetry')).setEnabled(true);
-        },
-      });
-      if (!started) {
-        voiceButton.setText(i18n.t('report.doBridgeVoiceUnavailable')).setEnabled(true);
-      }
-    };
-    voiceButton.onPress(() => playRequiredNarration(false));
-    const back = new ResearchButton(this, 440, 900, 250, 64, i18n.t('common.backStep'), {
-      tone: 'secondary',
-      fontSize: 22,
-      depth: 3003,
-    });
-    back.onPress(() => {
-      this.destroyLessonOverlay();
-      this.setReportOverlayVisible(true);
-      this.sharpenVisibleText();
-    });
-    this.lessonOverlayObjects = [
-      dim,
-      panel,
-      title,
-      definition,
-      ...conceptCards,
-      consequence,
-      problem,
-      solution,
-      ...narrationHighlight.targets,
-      button.root,
-      voiceButton.root,
-      back.root,
-    ];
-    if (!this.doBridgeNarrationPlayed) {
-      this.doBridgeNarrationPlayed = true;
-      playRequiredNarration(true);
-    }
     this.sharpenVisibleText();
   }
 
@@ -3136,34 +2891,6 @@ export class DiveScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(2804);
-    const referenceDivider = this.add.graphics().setDepth(2803);
-    referenceDivider.lineStyle(2, 0x3fd0c9, 0.32);
-    referenceDivider.lineBetween(referenceX - 108, top + 286, referenceX + 108, top + 286);
-    const referenceBadge = this.add
-      .text(referenceX, top + 318, i18n.t('dive.viewfinderHistoricalImage'), {
-        fontFamily: 'monospace',
-        fontSize: '19px',
-        color: Palette.accentText,
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5)
-      .setDepth(2804);
-    const referenceTitle = this.add
-      .text(referenceX, top + 352, i18n.t('dive.viewfinderReference'), {
-        fontFamily: 'sans-serif',
-        fontSize: '18px',
-        color: Palette.textLight,
-        align: 'center',
-        wordWrap: { width: 230, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5)
-      .setDepth(2804);
-    const photo = this.getHistoricalPhotoForStation(target.id);
-    const referenceImage =
-      photo === null
-        ? null
-        : this.addHistoricalPhoto(photo.key, referenceX, top + 446, 225, 146, 2803);
-
     // The previous viewfinder only dimmed the map. Build a dedicated preview
     // so the player can immediately see the scene being compared.
     const previewLeft = left + 330;
@@ -3367,9 +3094,6 @@ export class DiveScene extends Phaser.Scene {
       referenceCard,
       currentTargetTitle,
       currentTargetName,
-      referenceDivider,
-      referenceBadge,
-      referenceTitle,
       previewFrame,
       ...previewEnvironment,
       liveBadge,
@@ -3384,7 +3108,7 @@ export class DiveScene extends Phaser.Scene {
       status,
     ];
     if (currentTargetImage !== null) this.viewfinderObjects.push(currentTargetImage);
-    if (referenceImage !== null) this.viewfinderObjects.push(referenceImage);
+
     for (const previewPhoto of previewPhotos) this.viewfinderObjects.push(previewPhoto.image);
     this.sharpenVisibleText();
   }
@@ -4236,11 +3960,6 @@ export class DiveScene extends Phaser.Scene {
       captureKey: 'dive.viewfinderCaptureFair',
       color: '#f2a679',
     };
-  }
-
-  private getHistoricalPhotoForStation(stationId: string): { key: string } | null {
-    const key = historicalPhotoKeyForStation(stationId);
-    return key === null ? null : { key };
   }
 
   private sharpenVisibleText(): void {

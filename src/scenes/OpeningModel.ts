@@ -14,8 +14,9 @@ export function getOpeningVideoFile(
   voice: OpeningVoice,
   profile: OpeningVideoProfile = 'desktop',
 ): string {
+  if (stage === 'op01') return `assets/chapter1/opening-do/OP-${voice}.mp4`;
   const language = voice === 'can' ? 'Cantonese' : voice === 'pth' ? 'Mandarian' : 'English';
-  const opening = stage === 'op01' ? 'OP1' : 'OP2';
+  const opening = 'OP2';
   // The 720p fast-start copies preserve the same subtitles and narration at
   // roughly one fifth of the transfer size. They are now shared by desktop
   // and tablet so the first opening does not stall on a 10–11 MB download.
@@ -25,9 +26,6 @@ export function getOpeningVideoFile(
 
 export function nextOpeningStage(stage: OpeningStage): OpeningStage | 'dive' {
   if (stage === 'op01') return 'doCause';
-  if (stage === 'doCause') return 'photoReview';
-  if (stage === 'photoReview') return 'op02';
-  if (stage === 'photoConclusion') return 'op02';
   return 'dive';
 }
 

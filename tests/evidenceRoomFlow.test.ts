@@ -21,13 +21,13 @@ describe('streamlined Chapter 1 evidence-room flow', () => {
     expect(completion).not.toContain('FoodWebPuzzle');
   });
 
-  it('moves from the photo comparison directly to the DO explanation', () => {
+  it('moves from the photo comparison directly to the two-question recap', () => {
     const comparison = section(
       source,
       'private showPastPresentComparison(): void',
       'private createTodayPhotoCard(',
     );
-    expect(comparison).toContain('this.showDoBridge()');
+    expect(comparison).toContain('this.showChapter1Recap()');
     expect(comparison).not.toContain('this.showDoQuestion()');
     expect(comparison).not.toContain('showFoodChainLesson');
     expect(comparison).not.toContain('galleryContinue');
@@ -43,11 +43,11 @@ describe('streamlined Chapter 1 evidence-room flow', () => {
     expect(source).toContain('if (viewedStations.size < 2 || answered)');
   });
 
-  it('keeps the quick recap to three non-food-chain questions', () => {
+  it('keeps the quick recap to two non-food-chain questions', () => {
     const recap = section(source, 'private showChapter1Recap(): void', 'showDoQuestion(): void');
     expect(recap).toContain("question: 'report.recap.q1'");
     expect(recap).toContain("question: 'report.recap.q2'");
-    expect(recap).toContain("question: 'report.recap.q3'");
+    expect(recap).not.toContain("question: 'report.recap.q3'");
     expect(recap).not.toContain("question: 'report.recap.q4'");
   });
 });

@@ -96,7 +96,7 @@ describe('Chapter 2 monitoring teaching flow', () => {
     expect(story).toContain("i18n.t('lab.demoSensorFilm')");
     expect(story).toContain("cue: 'lab-demo-sensor'");
     expect(zh['lab.demoSensorBody']).toContain('不同地點與深度');
-    expect(zh['lab.demoSensorBody']).toContain('有助抑制附著');
+    expect(zh['lab.demoSensorBody']).toContain('有助抑制生物附著');
     expect(en['lab.demoSensorBody']).not.toContain('never');
   });
 
@@ -120,7 +120,7 @@ describe('Chapter 2 monitoring teaching flow', () => {
     const summary = section(
       source,
       'private showLearningSummary(): void',
-      'private showFinalQuiz(): void',
+      'private showScientistCertificate(): void',
     );
     expect(summary).toContain("title: 'lab.summaryEvidenceTitle'");
     expect(summary).toContain("title: 'lab.summarySensorTitle'");

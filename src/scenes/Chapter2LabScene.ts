@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { createStoryHandoff } from '../ui/StoryHandoff';
 import { GAME_HEIGHT, GAME_WIDTH, Palette, SceneKeys } from '../config/constants';
 import { eventBus } from '../events/EventBus';
 import { CHAPTER2_ART_MANIFEST, CHAPTER2_SCIENTIST_FRAME_KEYS } from '../graphics/assetManifest';
@@ -82,7 +81,6 @@ export class Chapter2LabScene extends Phaser.Scene {
   private narrationInstance = 0;
   private budgetAlarmAudio: HTMLAudioElement | null = null;
   private entryScreen: 'lab-intro' | 'comparison' | 'summary' | null = null;
-  private readonly finalQuizPassed = new Set<number>();
 
   constructor() {
     super(SceneKeys.Chapter2Lab);
@@ -93,7 +91,6 @@ export class Chapter2LabScene extends Phaser.Scene {
     // replay from chapter select so stale modal/input state cannot freeze the
     // lab on re-entry.
     this.modalRoot = null;
-    this.finalQuizPassed.clear();
     this.entryScreen = data?.entryScreen ?? null;
     this.targetX = null;
     this.pendingInteractionZoneId = null;
@@ -120,11 +117,8 @@ export class Chapter2LabScene extends Phaser.Scene {
   preload(): void {
     queueSceneArt(this, CHAPTER2_ART_MANIFEST);
     narrationService.preload([
-      'lab-intro-guide',
       'lab-experiment-guide',
       'lab-sensor-unlock-guide',
-      'lab-final-quiz-1',
-      'lab-final-quiz-2',
       'lab-compare-manual',
       'lab-compare-fixed',
       'lab-compare-sensor',
@@ -167,7 +161,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.createControls();
     this.refreshZoneStates();
     createNarrationStatusBar(this);
-    this.showLabIntro();
+    this.showExperimentModal();
     this.sharpenVisibleText();
     if (gameState.debugMode || this.entryScreen !== null) this.applyDebugScreenRequest();
   }
@@ -180,7 +174,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       if (requested === 'lab-intro') return;
       this.closeModal();
       if (requested === 'evidence') {
-        this.showProductHandoff();
+        this.showExperimentModal();
         return;
       }
       if (requested === 'experiment') {
@@ -240,14 +234,14 @@ export class Chapter2LabScene extends Phaser.Scene {
         return;
       }
       if (requested === 'quiz') {
-        this.showFinalQuiz();
+        this.showLearningSummary();
         return;
       }
       if (requested === 'quiz-sensor') {
-        this.showFinalQuizSensorQuestion();
+        this.showLearningSummary();
         return;
       }
-      if (requested === 'ending') this.showMissionCelebration();
+      if (requested === 'ending') this.showScientistCertificate();
     });
   }
 
@@ -484,7 +478,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       .text(0, -13, i18n.t(key), {
         fontFamily: 'sans-serif',
         fontSize: '25px',
-        color: '#09202b',
+        color: '#123b49',
         align: 'center',
         wordWrap: { width: width - 42, useAdvancedWrap: true },
       })
@@ -502,12 +496,12 @@ export class Chapter2LabScene extends Phaser.Scene {
       });
     }
     this.scientist = this.add
-      .sprite(330, FLOOR_Y, CHAPTER2_SCIENTIST_FRAME_KEYS[0] ?? '')
+      .sprite(960, FLOOR_Y, CHAPTER2_SCIENTIST_FRAME_KEYS[0] ?? '')
       .setDisplaySize(684, 684)
       .setOrigin(0.5, 0.86)
       .setDepth(18);
     this.add
-      .ellipse(330, FLOOR_Y - 8, 190, 28, 0x02080d, 0.35)
+      .ellipse(960, FLOOR_Y - 8, 190, 28, 0x02080d, 0.35)
       .setDepth(15)
       .setName('scientist-shadow');
   }
@@ -628,77 +622,6 @@ export class Chapter2LabScene extends Phaser.Scene {
     this.updateScientistBubble(this.highlightedZoneId);
   }
 
-  private showProductHandoff(): void {
-    this.targetX = 960;
-    this.modalRoot = createStoryHandoff(this, 'handoff.product', 'lab-product-handoff', () => {
-      this.modalRoot = null;
-      this.showExperimentModal();
-    });
-  }
-
-  private showLabIntro(): void {
-    const root = this.createModal(
-      i18n.t('lab.introEyebrow'),
-      i18n.t('lab.introTitle'),
-      i18n.t('lab.introBody'),
-      1320,
-      760,
-    );
-    const steps = [
-      ['01', 'lab.introStepPrinciple'],
-      ['02', 'lab.introStepBudget'],
-    ] as const;
-    steps.forEach(([number, key], index) => {
-      const x = 740 + index * 440;
-      const card = this.add
-        .rectangle(x, 570, 330, 210, 0x0b3343, 0.96)
-        .setStrokeStyle(2, index === 0 ? 0xf0c95a : Palette.accent, 0.7);
-      const numberText = this.add
-        .text(x, 500, number, {
-          fontFamily: 'monospace',
-          fontSize: '30px',
-          color: index === 0 ? '#f0c95a' : Palette.accentText,
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5);
-      const text = this.add
-        .text(x, 590, i18n.t(key), {
-          fontFamily: 'sans-serif',
-          fontSize: '23px',
-          color: Palette.textLight,
-          align: 'center',
-          lineSpacing: 7,
-          wordWrap: { width: 280, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5);
-      root.add([card, numberText, text]);
-    });
-    const controls = this.add
-      .text(960, 742, inputPrompt(this, 'lab.introControls'), {
-        fontFamily: 'monospace',
-        fontSize: '20px',
-        color: '#f0c95a',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5);
-    root.add(controls);
-    this.addModalButton(root, 1320, 836, 430, i18n.t('lab.introStart'), true, () => {
-      this.closeModal();
-      this.showProductHandoff();
-    });
-    this.addModalButton(root, 440, 836, 250, i18n.t('common.backStep'), false, () => {
-      this.scene.start(SceneKeys.Menu, { screen: 'chapters' });
-    });
-    this.addModalNarration(
-      root,
-      'lab-intro-guide',
-      { x: 960, y: 488, width: 1260, height: 625 },
-      850,
-      836,
-      300,
-    );
-  }
-
   private showExperimentModal(): void {
     const root = this.createModal(
       i18n.t('lab.experimentEyebrow'),
@@ -779,20 +702,20 @@ export class Chapter2LabScene extends Phaser.Scene {
     );
 
     const filmBody = this.add
-      .rectangle(0, 0, 190, 104, 0xe6c74f, 0.97)
+      .rectangle(0, 0, 220, 112, 0x14566b, 0.97)
       .setStrokeStyle(3, 0xffef9a, 1);
     const filmCore = this.add.rectangle(0, -10, 118, 28, 0x37bdb4, 1);
     const filmText = this.add
       .text(0, 32, i18n.t('lab.filmLabel'), {
         fontFamily: 'sans-serif',
         fontSize: '20px',
-        color: '#09202b',
+        color: '#f0fcff',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
     const film = this.add
       .container(300, 535, [filmBody, filmCore, filmText])
-      .setSize(190, 104)
+      .setSize(220, 112)
       .setDepth(210);
     film.setInteractive({ useHandCursor: true });
     this.input.setDraggable(film);
@@ -966,7 +889,15 @@ export class Chapter2LabScene extends Phaser.Scene {
         wordWrap: { width: 1280, useAdvancedWrap: true },
       })
       .setOrigin(0.5);
-    root.add([notePanel, note]);
+    const disclaimer = this.add
+      .text(960, 852, i18n.t('lab.experimentDisclaimer'), {
+        fontFamily: 'sans-serif',
+        fontSize: '18px',
+        color: '#a9c8d2',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+    root.add([notePanel, note, disclaimer]);
     renderCoachmark(0);
     this.addModalButton(root, 340, 920, 280, i18n.t('common.backStep'), false, () => {
       this.closeModal();
@@ -978,6 +909,14 @@ export class Chapter2LabScene extends Phaser.Scene {
       1510,
       920,
       320,
+      [
+        ...collectNarrationTextTargets(root, { x: 960, y: 240, width: 1500, height: 140 }).filter(
+          (text) => text.text === i18n.t('lab.experimentTitle'),
+        ),
+        step1,
+        step2,
+        note,
+      ],
     );
 
     const onDrag = (
@@ -1056,62 +995,8 @@ export class Chapter2LabScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const columnDivider = this.add.rectangle(845, 590, 2, 450, Palette.accent, 0.32);
-    const principleHeading = this.add
-      .text(1290, 375, i18n.t('lab.unlockPrincipleHeading'), {
-        fontFamily: 'monospace',
-        fontSize: '23px',
-        color: '#f0c95a',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5);
-    const principleConnector = this.add.graphics();
-    principleConnector.lineStyle(4, 0x4b8791, 0.68).fillStyle(0x4b8791, 0.9);
-    principleConnector.lineBetween(1148, 490, 1170, 490);
-    principleConnector.fillTriangle(1182, 490, 1168, 481, 1168, 499);
-    principleConnector.lineBetween(1408, 490, 1430, 490);
-    principleConnector.fillTriangle(1442, 490, 1428, 481, 1428, 499);
-
-    const principleSteps = [
-      ['01', 1030, 'lab.unlockPrincipleOxygen'],
-      ['02', 1290, 'lab.unlockPrincipleSignal'],
-      ['03', 1550, 'lab.unlockPrincipleData'],
-    ] as const;
-    const principleObjects: Phaser.GameObjects.GameObject[] = [];
-    principleSteps.forEach(([number, x, key]) => {
-      const card = createResearchSurface(this, x, 490, 220, 154, {
-        fill: 0x0b3442,
-        border: Palette.accent,
-        borderAlpha: 0.46,
-        radius: 16,
-        shadow: false,
-      });
-      const numberBubble = this.add
-        .circle(x, 440, 22, Palette.gold, 0.16)
-        .setStrokeStyle(2, Palette.gold, 0.82);
-      const numberText = this.add
-        .text(x, 440, number, {
-          fontFamily: 'monospace',
-          fontSize: '17px',
-          color: '#f5dc83',
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5);
-      const stepText = this.add
-        .text(x, 512, i18n.t(key), {
-          fontFamily: 'sans-serif',
-          fontSize: '23px',
-          color: Palette.textLight,
-          fontStyle: 'bold',
-          align: 'center',
-          lineSpacing: 5,
-          wordWrap: { width: 192, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5);
-      principleObjects.push(card, numberBubble, numberText, stepText);
-    });
-
     const advantagesHeading = this.add
-      .text(1290, 625, i18n.t('lab.unlockAdvantagesHeading'), {
+      .text(1290, 390, i18n.t('lab.unlockAdvantagesHeading'), {
         fontFamily: 'monospace',
         fontSize: '23px',
         color: Palette.accentText,
@@ -1119,10 +1004,10 @@ export class Chapter2LabScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     const advantages = [
-      [1130, 700, 'lab.unlockAdvantageLongTerm'],
-      [1450, 700, 'lab.unlockAdvantageMultiPoint'],
-      [1130, 810, 'lab.unlockAdvantageUv'],
-      [1450, 810, 'lab.unlockAdvantageReplaceable'],
+      [1130, 510, 'lab.unlockAdvantageLongTerm'],
+      [1450, 510, 'lab.unlockAdvantageMultiPoint'],
+      [1130, 710, 'lab.unlockAdvantageUv'],
+      [1450, 710, 'lab.unlockAdvantageReplaceable'],
     ] as const;
     const advantageObjects: Phaser.GameObjects.GameObject[] = [];
     const advantageTexts: Phaser.GameObjects.Text[] = [];
@@ -1163,9 +1048,6 @@ export class Chapter2LabScene extends Phaser.Scene {
       product,
       productReference,
       columnDivider,
-      principleConnector,
-      principleHeading,
-      ...principleObjects,
       advantagesHeading,
       ...advantageObjects,
     ]);
@@ -1184,7 +1066,9 @@ export class Chapter2LabScene extends Phaser.Scene {
       920,
       280,
       [
-        ...collectNarrationTextTargets(root, { x: 960, y: 250, width: 1500, height: 170 }),
+        ...collectNarrationTextTargets(root, { x: 960, y: 250, width: 1500, height: 170 }).filter(
+          (text) => text.text === i18n.t('lab.unlockBody'),
+        ),
         ...advantageTexts,
       ],
     );
@@ -3179,11 +3063,17 @@ export class Chapter2LabScene extends Phaser.Scene {
         color: 0x91e6a7,
       },
     ] as const;
+    const summaryTitleTargets = collectNarrationTextTargets(root, {
+      x: 960,
+      y: 220,
+      width: 1600,
+      height: 180,
+    }).filter((text) => text.text === i18n.t('lab.summaryTitle'));
     const themeViews: Phaser.GameObjects.Container[] = [];
     const themeSequences: NarrationHighlightSequence[] = [];
     themes.forEach((theme, index) => {
       const x = 490 + index * 470;
-      const card = createResearchSurface(this, x, 470, 420, 260, {
+      const card = createResearchSurface(this, x, 550, 420, 380, {
         fill: Palette.cardSoft,
         border: theme.color,
         borderAlpha: 0.62,
@@ -3191,10 +3081,10 @@ export class Chapter2LabScene extends Phaser.Scene {
         shadow: false,
       });
       const markBubble = this.add
-        .circle(x, 395, 32, theme.color, 0.16)
+        .circle(x, 430, 32, theme.color, 0.16)
         .setStrokeStyle(2, theme.color, 0.72);
       const mark = this.add
-        .text(x, 395, theme.mark, {
+        .text(x, 430, theme.mark, {
           fontFamily: 'monospace',
           fontSize: theme.mark === '24h' ? '18px' : '23px',
           color: `#${theme.color.toString(16).padStart(6, '0')}`,
@@ -3202,7 +3092,7 @@ export class Chapter2LabScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const title = this.add
-        .text(x, 452, i18n.t(theme.title), {
+        .text(x, 505, i18n.t(theme.title), {
           fontFamily: 'sans-serif',
           fontSize: '25px',
           color: Palette.textLight,
@@ -3211,9 +3101,9 @@ export class Chapter2LabScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const body = this.add
-        .text(x, 488, i18n.t(theme.body), {
+        .text(x, 550, i18n.t(theme.body), {
           fontFamily: 'sans-serif',
-          fontSize: i18n.getLocale() === 'en' ? '20px' : '22px',
+          fontSize: i18n.getLocale() === 'en' ? '23px' : '25px',
           color: '#cce3e8',
           fontStyle: 'bold',
           align: 'center',
@@ -3222,90 +3112,20 @@ export class Chapter2LabScene extends Phaser.Scene {
         })
         .setOrigin(0.5, 0);
       const themeView = this.add.container(0, 0, [card, markBubble, mark, title, body]);
-      const themeSequence = createNarrationTextSequence(this, [[mark], [title], [body]], {
-        paddingX: 12,
-        paddingY: 7,
-      });
+      const themeSequence = createNarrationTextSequence(
+        this,
+        [...(index === 0 ? [summaryTitleTargets] : []), [title], [body]],
+        {
+          paddingX: 12,
+          paddingY: 7,
+        },
+      );
       themeSequence.targets.forEach((marker, order) =>
         themeView.addAt(marker, Math.min(1 + order, themeView.list.length)),
       );
       root.add(themeView);
       themeViews.push(themeView);
       themeSequences.push(themeSequence);
-    });
-
-    const comparisonTitle = this.add
-      .text(960, 620, i18n.t('lab.summaryMethodCompare'), {
-        fontFamily: 'sans-serif',
-        fontSize: '21px',
-        color: '#e6f8fa',
-        fontStyle: 'bold',
-        align: 'center',
-      })
-      .setOrigin(0.5);
-    root.add(comparisonTitle);
-
-    const miniDefinitions = [
-      {
-        x: 490,
-        title: 'lab.summaryVesselMini',
-        tag: 'lab.summaryVesselMiniTag',
-        mark: '1×',
-        color: Palette.gold,
-      },
-      {
-        x: 960,
-        title: 'lab.summaryFixedMini',
-        tag: 'lab.summaryFixedMiniTag',
-        mark: '!',
-        color: 0x65cbea,
-      },
-      {
-        x: 1430,
-        title: 'lab.summaryFilmMini',
-        tag: 'lab.summaryFilmMiniTag',
-        mark: '24h',
-        color: Palette.success,
-      },
-    ] as const;
-    miniDefinitions.forEach((definition) => {
-      const card = createResearchSurface(this, definition.x, 720, 420, 150, {
-        fill: Palette.cardSoft,
-        border: definition.color,
-        borderAlpha: 0.5,
-        radius: 18,
-        shadow: false,
-      });
-      const title = this.add
-        .text(definition.x, 666, i18n.t(definition.title), {
-          fontFamily: 'sans-serif',
-          fontSize: '21px',
-          color: Palette.textLight,
-          fontStyle: 'bold',
-          align: 'center',
-        })
-        .setOrigin(0.5);
-      const markBubble = this.add
-        .circle(definition.x, 720, 29, definition.color, 0.16)
-        .setStrokeStyle(2, definition.color, 0.72);
-      const mark = this.add
-        .text(definition.x, 720, definition.mark, {
-          fontFamily: 'monospace',
-          fontSize: definition.mark === '24h' ? '17px' : '22px',
-          color: Phaser.Display.Color.IntegerToColor(definition.color).rgba,
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5);
-      const tag = this.add
-        .text(definition.x, 768, i18n.t(definition.tag), {
-          fontFamily: 'sans-serif',
-          fontSize: '20px',
-          color: Phaser.Display.Color.IntegerToColor(definition.color).rgba,
-          fontStyle: 'bold',
-          align: 'center',
-        })
-        .setOrigin(0.5);
-      root.add([card, title, markBubble, mark, tag]);
     });
 
     const networkTakeaway = this.add
@@ -3335,7 +3155,7 @@ export class Chapter2LabScene extends Phaser.Scene {
       { tone: 'primary', fontSize: 22 },
     );
     finishButton.setEnabled(false);
-    finishButton.onPress(() => this.showFinalQuiz());
+    finishButton.onPress(() => this.showScientistCertificate());
     root.add(finishButton.root);
 
     const summaryCues: readonly NarrationCueId[] = [
@@ -3400,328 +3220,7 @@ export class Chapter2LabScene extends Phaser.Scene {
     });
   }
 
-  private showFinalQuiz(): void {
-    const root = this.createModal(
-      this.format('lab.finalQuizEyebrow', { step: '1 / 2' }),
-      i18n.t('lab.finalQuizTitle'),
-      '',
-      1500,
-      820,
-    );
-    const questionCard = createResearchSurface(this, 960, 470, 1240, 150, {
-      fill: Palette.cardSoft,
-      border: Palette.gold,
-      borderAlpha: 0.58,
-      radius: 20,
-      shadow: false,
-    });
-    const question = this.add
-      .text(960, 470, `${i18n.t('common.questionLabel')} ${i18n.t('lab.finalQuizQuestion')}`, {
-        fontFamily: 'sans-serif',
-        fontSize: '34px',
-        color: Palette.textLight,
-        fontStyle: 'bold',
-        align: 'center',
-        lineSpacing: 7,
-        wordWrap: { width: 1160, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5);
-    const optionsLabel = this.add
-      .text(370, 600, i18n.t('common.optionsLabel'), {
-        fontFamily: 'monospace',
-        fontSize: '29px',
-        color: '#f0c95a',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0, 1);
-    const feedback = this.add
-      .text(960, 790, '', {
-        fontFamily: 'sans-serif',
-        fontSize: '23px',
-        color: '#91e6a7',
-        align: 'center',
-        wordWrap: { width: 900, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5);
-    root.add([questionCard, question, optionsLabel, feedback]);
-    const records = this.addQuizRecords(root, false);
-
-    let finishButton: Phaser.GameObjects.Container | null = null;
-    let quizComplete = false;
-    const choiceButtons: ResearchButton[] = [];
-    const choices = [
-      { key: 'lab.finalQuizA', correct: false },
-      { key: 'lab.finalQuizB', correct: true },
-    ] as const;
-    choices.forEach((choice, index) => {
-      const button = new ResearchButton(
-        this,
-        630 + index * 660,
-        680,
-        620,
-        140,
-        `${index === 0 ? 'A' : 'B'}. ${i18n.t(choice.key)}`,
-        { tone: 'secondary', fontSize: 27, lineSpacing: 7 },
-      );
-      button.onPress(() => {
-        if (quizComplete) return;
-        if (!choice.correct) {
-          button.setTone('danger');
-          feedback.setText(i18n.t('lab.finalQuizTryAgain')).setColor('#ffb09d');
-          finishButton?.setVisible(false);
-          narrationService.play('feedback-try-again');
-          return;
-        }
-
-        quizComplete = true;
-        button.setTone('primary');
-        feedback.setText(i18n.t('lab.finalQuizCorrect')).setColor('#91e6a7');
-        this.finalQuizPassed.add(1);
-        finishButton?.setVisible(true);
-        choiceButtons.forEach((choiceButton) => choiceButton.setEnabled(false));
-        narrationService.play('feedback-correct-v2');
-      });
-      choiceButtons.push(button);
-      root.add(button.root);
-    });
-
-    this.addModalButton(root, 400, 890, 260, i18n.t('common.backStep'), false, () =>
-      this.showLearningSummary(),
-    );
-    finishButton = this.addModalButton(
-      root,
-      1320,
-      890,
-      340,
-      i18n.t('lab.finalQuizNext'),
-      true,
-      () => this.showFinalQuizSensorQuestion(),
-    ).setVisible(false);
-    this.addModalNarration(
-      root,
-      'lab-final-quiz-1',
-      { x: 960, y: 605, width: 1460, height: 460 },
-      850,
-      890,
-      300,
-      [...records, question, ...choiceButtons.map((button) => button.label)],
-    );
-  }
-
-  private showFinalQuizSensorQuestion(): void {
-    const root = this.createModal(
-      this.format('lab.finalQuizEyebrow', { step: '2 / 2' }),
-      i18n.t('lab.finalQuizTitle'),
-      '',
-      1500,
-      820,
-    );
-    const questionCard = createResearchSurface(this, 960, 470, 1240, 150, {
-      fill: Palette.cardSoft,
-      border: Palette.gold,
-      borderAlpha: 0.58,
-      radius: 20,
-      shadow: false,
-    });
-    const question = this.add
-      .text(
-        960,
-        470,
-        `${i18n.t('common.questionLabel')} ${i18n.t('lab.finalQuizSensorQuestion')}`,
-        {
-          fontFamily: 'sans-serif',
-          fontSize: '34px',
-          color: Palette.textLight,
-          fontStyle: 'bold',
-          align: 'center',
-          lineSpacing: 7,
-          wordWrap: { width: 1160, useAdvancedWrap: true },
-        },
-      )
-      .setOrigin(0.5);
-    const optionsLabel = this.add
-      .text(370, 600, i18n.t('common.optionsLabel'), {
-        fontFamily: 'monospace',
-        fontSize: '29px',
-        color: '#f0c95a',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0, 1);
-    const feedback = this.add
-      .text(960, 790, '', {
-        fontFamily: 'sans-serif',
-        fontSize: '23px',
-        color: '#91e6a7',
-        align: 'center',
-        wordWrap: { width: 960, useAdvancedWrap: true },
-      })
-      .setOrigin(0.5);
-    root.add([questionCard, question, optionsLabel, feedback]);
-    const records = this.addQuizRecords(root, true);
-
-    let finishButton: Phaser.GameObjects.Container | null = null;
-    let quizComplete = false;
-    const choiceButtons: ResearchButton[] = [];
-    const choices = [
-      { key: 'lab.finalQuizSensorA', correct: true },
-      { key: 'lab.finalQuizSensorB', correct: false },
-    ] as const;
-    choices.forEach((choice, index) => {
-      const button = new ResearchButton(
-        this,
-        630 + index * 660,
-        680,
-        620,
-        140,
-        `${index === 0 ? 'A' : 'B'}. ${i18n.t(choice.key)}`,
-        { tone: 'secondary', fontSize: 26, lineSpacing: 8 },
-      );
-      button.onPress(() => {
-        if (quizComplete) return;
-        if (!choice.correct) {
-          button.setTone('danger');
-          feedback.setText(i18n.t('lab.finalQuizSensorTryAgain')).setColor('#ffb09d');
-          finishButton?.setVisible(false);
-          narrationService.play('feedback-try-again');
-          return;
-        }
-
-        quizComplete = true;
-        button.setTone('primary');
-        feedback.setText(i18n.t('lab.finalQuizSensorCorrect')).setColor('#91e6a7');
-        this.finalQuizPassed.add(2);
-        finishButton?.setVisible(true);
-        choiceButtons.forEach((choiceButton) => choiceButton.setEnabled(false));
-        narrationService.play('feedback-correct-v2');
-      });
-      choiceButtons.push(button);
-      root.add(button.root);
-    });
-
-    this.addModalButton(root, 400, 890, 260, i18n.t('common.backStep'), false, () =>
-      this.showFinalQuiz(),
-    );
-    finishButton = this.addModalButton(
-      root,
-      1320,
-      890,
-      340,
-      i18n.t('lab.finalQuizFinish'),
-      true,
-      () => this.showMissionCelebration(),
-    ).setVisible(false);
-    this.addModalNarration(
-      root,
-      'lab-final-quiz-2',
-      { x: 960, y: 605, width: 1460, height: 460 },
-      850,
-      890,
-      300,
-      [...records, question, ...choiceButtons.map((button) => button.label)],
-    );
-  }
-
-  private addQuizRecords(
-    root: Phaser.GameObjects.Container,
-    sensor: boolean,
-  ): Phaser.GameObjects.Text[] {
-    const texts: Phaser.GameObjects.Text[] = [];
-    for (let index = 0; index < 3; index += 1) {
-      const x = 540 + index * 420;
-      const panel = createResearchSurface(this, x, 355, 390, 58, {
-        border: index === 2 ? Palette.gold : Palette.accent,
-        shadow: false,
-        radius: 12,
-      });
-      const text = this.add
-        .text(x, 355, i18n.t(`quiz.${sensor ? 'sensorRecord' : 'record'}${index + 1}`), {
-          fontFamily: 'sans-serif',
-          fontSize: '23px',
-          color: index === 2 ? '#ffe589' : '#d8fff8',
-          align: 'center',
-          wordWrap: { width: 365, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5);
-      root.add([panel, text]);
-      texts.push(text);
-    }
-    return texts;
-  }
-
-  private showMissionCelebration(): void {
-    const root = this.createModal(
-      i18n.t('lab.endingEyebrow'),
-      i18n.t('investigation.title'),
-      i18n.t('investigation.body'),
-      1540,
-      900,
-    );
-    const fieldComplete = gameState.completedMissionIds.includes('m1-first-dive');
-    const rows = [
-      [
-        'investigation.field',
-        fieldComplete ? 'investigation.fieldDone' : 'investigation.fieldPending',
-      ],
-      ['investigation.evidence', 'investigation.evidenceBody'],
-      ['investigation.plan', 'investigation.planBody'],
-    ] as const;
-    rows.forEach(([heading, content], index) => {
-      const y = 420 + index * 155;
-      root.add(
-        createResearchSurface(this, 960, y, 1330, 130, {
-          fill: Palette.cardSoft,
-          border: Palette.accent,
-          shadow: false,
-          radius: 18,
-        }),
-      );
-      root.add(
-        this.add.text(340, y - 35, i18n.t(heading), {
-          fontFamily: 'sans-serif',
-          fontSize: '25px',
-          color: '#f0c95a',
-          fontStyle: 'bold',
-        }),
-      );
-      root.add(
-        this.add
-          .text(650, y, i18n.t(content), {
-            fontFamily: 'sans-serif',
-            fontSize: '25px',
-            color: Palette.textLight,
-            wordWrap: { width: 910, useAdvancedWrap: true },
-            lineSpacing: 8,
-          })
-          .setOrigin(0, 0.5),
-      );
-    });
-    this.addModalButton(root, 450, 925, 300, i18n.t('common.backStep'), false, () =>
-      this.showFinalQuizSensorQuestion(),
-    );
-    this.addModalButton(root, 1370, 925, 650, i18n.t('investigation.certificate'), true, () =>
-      this.showScientistCertificate(),
-    );
-    this.addModalNarration(
-      root,
-      'lab-investigation-report',
-      { x: 960, y: 580, width: 1360, height: 450 },
-      830,
-      925,
-      300,
-      collectNarrationTextTargets(root, { x: 960, y: 500, width: 1500, height: 700 }).filter(
-        (text) =>
-          ['investigation.title', 'investigation.evidenceBody', 'investigation.planBody'].some(
-            (key) => text.text === i18n.t(key),
-          ),
-      ),
-    );
-  }
-
   private showScientistCertificate(): void {
-    if (this.finalQuizPassed.size < 2) {
-      this.showFinalQuiz();
-      return;
-    }
     this.closeModal();
     this.stopScientist();
     const root = this.add.container(0, 0).setDepth(200);
@@ -3800,9 +3299,6 @@ export class Chapter2LabScene extends Phaser.Scene {
     const achievement = line(770, 'certificate.achievement', 27);
     const promise = line(830, 'certificate.promise', 22, '#bce7e8');
     line(1045, 'certificate.note', 18, '#abcbd3');
-    this.addModalButton(root, 630, 935, 470, i18n.t('certificate.report'), true, () =>
-      this.showMissionCelebration(),
-    );
     this.addModalButton(root, 1170, 935, 420, i18n.t('certificate.replay'), false, () => {
       narrationService.stop();
       this.scene.sleep();

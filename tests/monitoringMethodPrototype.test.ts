@@ -53,7 +53,7 @@ describe('Chapter 2 monitoring-method animation', () => {
     expect(zhHant['prototype.disclaimer']).not.toContain('實時海域評估。');
     expect(zhHant['prototype.fixedCoverage']).toContain('點選位置安裝固定探頭');
     expect(zhHant['prototype.fixedCoverage']).toContain('模擬 A／B／C');
-    expect(zhHant['prototype.fixedResult']).toContain('本次模擬 C 點清晨有資料缺口');
+    expect(zhHant['prototype.fixedResult']).toContain('本次模擬中，C 點清晨缺少資料');
   });
   it('responds to clicks immediately and shows results without an extra read button', () => {
     const selection = sceneSource.slice(
@@ -96,7 +96,7 @@ describe('Chapter 2 monitoring-method animation', () => {
     expect(sceneSource).toContain("this.visited.has(index as MethodIndex) ? '✓ ' : ''");
     expect(sceneSource).toContain('button.setText(this.methodTabLabel(index))');
     expect(sceneSource).toContain('this.resultCue = null');
-    expect(zhHant['prototype.inspectFixedResult']).toContain('不會自動補回來');
+    expect(zhHant['prototype.inspectFixedResult']).toContain('缺失資料不會補回');
     expect(zhHant['prototype.inspectFixedResult']).not.toContain('故障才需要維修');
   });
 });

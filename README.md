@@ -6,12 +6,13 @@ An HTML5 2D educational game about marine ecological survey and dissolved-oxygen
 一款關於海洋生態調查與溶氧（DO）監測的 HTML5 2D 教育遊戲，採用
 **Phaser 4 + TypeScript + Vite** 建置。
 
-> This repository contains a playable two-chapter educational prototype:
-> historical-photo comparison, diver fieldwork, food-chain and fish-breathing
-> lessons, dissolved-oxygen sensing, monitoring deployment and a final quiz.
+> The two-chapter flow introduces the research question and DO, illustrates historical
+> global hypoxia scale, then leads through a two-site dive, historical/current photo
+> comparison, sensor experiment, three monitoring methods, sensor recap and certificate.
 >
-> 本倉庫包含可遊玩的兩章教育原型：歷史照片比較、潛水調查、食物鏈與魚類呼吸教學、
-> 溶解氧感測、監測部署，以及最終測驗。
+> 兩章流程：研究問題與 DO → 全球低氧規模示意 → 兩個地點的潛水調查 →
+> 歷史／今日照片比較 → 傳感器實驗 → 三種監測方法 → 傳感器總結與證書。
+> 舊片頭、前置歷史照片頁、重複說明、最終測驗與調查報告已退出目前流程。
 
 ## Requirements | 環境需求
 
@@ -43,13 +44,13 @@ with AAC audio. After installing FFmpeg, run:
 powershell -ExecutionPolicy Bypass -File tools/convert-opening-videos.ps1
 ```
 
-The helper keeps the HEVC masters and writes separate `*.web.mp4` delivery
-files. If they are absent or fail to load, the game automatically uses the
-static interactive opening, then continues to the photo archive and tutorial.
+The helper preserves the HEVC masters and writes separate `*.web.mp4` delivery files.
+These old opening videos are archived material. The active opening uses the approved
+H.264/AAC film in `public/runtime-public/assets/chapter1/opening-do/`, followed by
+the narrated teaching screens; a static fallback remains available.
 
-原始 MP4 內部是 HEVC/H.265；網頁版需要 H.264 畫面與 AAC 聲音。上述指令會保留
-原檔，另外產生 `*.web.mp4`。若轉碼檔不存在或載入失敗，遊戲會自動改用靜態互動
-開場，再依序進入歷史照片與新手教學。
+轉碼工具保留原檔並產生獨立的 `*.web.mp4`。舊片頭已退出目前流程；
+現行開場使用已確認的新影片介紹研究問題，再接上附旁白的教學畫面；保留靜態備援。
 
 ## Open local host | 開啟本機伺服器
 

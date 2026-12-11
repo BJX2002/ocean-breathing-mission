@@ -13,24 +13,20 @@ import {
 describe('Chapter 1 opening model', () => {
   it('uses Cantonese by default for the Traditional Chinese UI', () => {
     expect(resolveOpeningVoice('can')).toBe('can');
-    expect(getOpeningVideoFile('op01', 'can')).toContain('/OP_NEW/OP1_Cantonese.tablet.mp4');
+    expect(getOpeningVideoFile('op01', 'can')).toContain('/opening-do/OP-can.mp4');
   });
 
   it('keeps narration independent from the selected text language', () => {
-    expect(getOpeningVideoFile('op01', 'pth')).toContain('/OP_NEW/OP1_Mandarian.tablet.mp4');
-    expect(getOpeningVideoFile('op01', 'eng')).toContain('/OP_NEW/OP1_English.tablet.mp4');
+    expect(getOpeningVideoFile('op01', 'pth')).toContain('/opening-do/OP-pth.mp4');
+    expect(getOpeningVideoFile('op01', 'eng')).toContain('/opening-do/OP-eng.mp4');
     expect(resolveOpeningVoice('pth')).toBe('pth');
     expect(getOpeningVideoFile('op02', 'pth')).toContain('/OP_NEW/OP2_Mandarian.tablet.mp4');
     expect(resolveOpeningVoice('eng')).toBe('eng');
   });
 
   it('uses the smaller fast-start opening on desktop and touch devices', () => {
-    expect(getOpeningVideoFile('op01', 'can', 'desktop')).toContain(
-      '/OP_NEW/OP1_Cantonese.tablet.mp4',
-    );
-    expect(getOpeningVideoFile('op01', 'can', 'tablet')).toContain(
-      '/OP_NEW/OP1_Cantonese.tablet.mp4',
-    );
+    expect(getOpeningVideoFile('op01', 'can', 'desktop')).toContain('/opening-do/OP-can.mp4');
+    expect(getOpeningVideoFile('op01', 'can', 'tablet')).toContain('/opening-do/OP-can.mp4');
     expect(getOpeningVideoFile('op02', 'eng', 'tablet')).toContain(
       '/OP_NEW/OP2_English.tablet.mp4',
     );
@@ -38,9 +34,9 @@ describe('Chapter 1 opening model', () => {
 
   it('keeps the opening stage order explicit', () => {
     expect(nextOpeningStage('op01')).toBe('doCause');
-    expect(nextOpeningStage('doCause')).toBe('photoReview');
-    expect(nextOpeningStage('photoReview')).toBe('op02');
-    expect(nextOpeningStage('photoConclusion')).toBe('op02');
+    expect(nextOpeningStage('doCause')).toBe('dive');
+    expect(nextOpeningStage('photoReview')).toBe('dive');
+    expect(nextOpeningStage('photoConclusion')).toBe('dive');
     expect(nextOpeningStage('op02')).toBe('dive');
   });
 

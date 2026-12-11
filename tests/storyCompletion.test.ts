@@ -9,7 +9,9 @@ describe('investigation story and completion', () => {
   it('removes repeated dive interruptions and bridges chapters through monitoring needs', () => {
     const dive = read('src/scenes/DiveScene.ts');
     expect(dive).not.toContain("this.showStatus(`${i18n.t('dive.hudMooringLocated')}");
-    expect(dive).not.toContain('!debugScreenRequested) this.showMissionBriefing()');
+    expect(dive).toMatch(/!debugScreenRequested\) \{\s*this.showMissionBriefing\(\)/);
+    expect(zh['dive.missionBriefBody'].split('。').filter(Boolean)).toHaveLength(2);
+    expect(cues['dive-mission-brief'].pth).toContain('欢迎加入海洋调查队');
     expect(dive).toMatch(/'handoff\.monitoring',\s*'chapter-monitoring-bridge'/);
     expect(zh['handoff.monitoring.note']).toContain('並不會直接替海洋補氧');
   });
@@ -34,19 +36,21 @@ describe('investigation story and completion', () => {
       opening.indexOf('private goToDive()'),
       opening.indexOf('private readonly onEscape'),
     );
-    expect(handoff.indexOf('createStoryHandoff')).toBeLessThan(handoff.indexOf('this.scene.start'));
+    expect(handoff).not.toContain('createStoryHandoff');
+    expect(handoff).toContain('this.scene.start(SceneKeys.Dive)');
+    expect(read('src/scenes/DiveScene.ts')).toContain(
+      "this.showStatus(i18n.t('dive.demoFirstStep'))",
+    );
   });
 
-  it('does not award a certificate for opening a preview or solving just one question', () => {
+  it('finishes with a product recap and certificate, without the report or quiz', () => {
     const lab = read('src/scenes/Chapter2LabScene.ts');
-    expect(lab).toContain('this.finalQuizPassed.add(1)');
-    expect(lab).toContain('this.finalQuizPassed.add(2)');
-    const certificate = lab.slice(lab.indexOf('private showScientistCertificate()'));
-    expect(certificate).toMatch(
-      /if \(this.finalQuizPassed.size < 2\)\s*\{\s*this.showFinalQuiz\(\);\s*return;/,
-    );
-    expect(lab).toContain("gameState.completedMissionIds.includes('m1-first-dive')");
-    expect(zh['investigation.fieldPending']).toContain('預覽不代替完成');
+    expect(lab).not.toContain('finalQuizPassed');
+    expect(lab).not.toContain('showMissionCelebration');
+    expect(lab).toContain('finishButton.onPress(() => this.showScientistCertificate())');
+    expect(zh['lab.summaryEvidenceBody']).toContain('抑制生物附著');
+    expect(zh['lab.summaryEvidenceBody']).toContain('定期檢查');
+    expect(zh['lab.summarySensorBody']).toContain('不會增氧');
   });
 
   it('preserves scientific uncertainty and the role of monitoring in the learner report', () => {

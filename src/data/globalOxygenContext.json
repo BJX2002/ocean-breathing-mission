@@ -1,0 +1,10 @@
+{
+  "studyYear": 2008,
+  "affectedAreaKm2LowerBound": 245000,
+  "pitchLengthM": 105,
+  "pitchWidthM": 68,
+  "roundedPitchMillions": 34,
+  "source": "Diaz & Rosenberg, Science (2008), DOI 10.1126/science.1156401",
+  "sourceUrl": "https://pubmed.ncbi.nlm.nih.gov/18703733/",
+  "historicalNotLive": true
+}

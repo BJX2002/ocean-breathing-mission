@@ -597,6 +597,18 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     if (this.methodIndex === 0) this.createVesselVisual();
     else if (this.methodIndex === 1) this.createFixedVisual();
     else this.createSensorVisual();
+    if (this.methodIndex === 2) {
+      this.requireMethodRoot().add(
+        this.add
+          .text(960, 933, i18n.t('prototype.sensorDisclaimer'), {
+            fontFamily: 'sans-serif',
+            fontSize: '18px',
+            color: '#a9c8d2',
+            align: 'center',
+          })
+          .setOrigin(0.5),
+      );
+    }
   }
 
   private createVesselVisual(): void {
@@ -708,7 +720,7 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
       this.feedbackSounds.play('blocked');
       return;
     }
-    if (this.running || narrationService.isPlaying()) return;
+    if (this.running || (narrationService.isPlaying() && !this.runCompleted)) return;
     if (this.runCompleted) {
       const currentMethod = this.methodIndex;
       this.showMethod(currentMethod, false);
@@ -869,18 +881,13 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     this.deployed.forEach((node) => this.createPulse(node.x, node.y, Palette.accentSoft, 2600));
     root.add(
       this.add
-        .text(
-          STAGE.x + 400,
-          STAGE.y + 555,
-          `${i18n.t('lab.demoSensorUv')} · ${i18n.t('lab.demoSensorFilm')}`,
-          {
-            fontFamily: 'sans-serif',
-            fontSize: '17px',
-            color: '#dcd4ff',
-            backgroundColor: '#11152add',
-            padding: { x: 10, y: 6 },
-          },
-        )
+        .text(STAGE.x + 400, STAGE.y + 555, i18n.t('lab.demoSensorFoulingLabel'), {
+          fontFamily: 'sans-serif',
+          fontSize: '17px',
+          color: '#dcd4ff',
+          backgroundColor: '#11152add',
+          padding: { x: 10, y: 6 },
+        })
         .setOrigin(0.5),
     );
     this.schedule(2200, () => {
@@ -1030,9 +1037,10 @@ export class MonitoringMethodPrototypeScene extends Phaser.Scene {
     const cues = ['lab-demo-vessel', 'lab-demo-fixed', 'lab-demo-sensor'] as const;
     const cue: NarrationCueId | undefined = resultCue ?? cues[this.methodIndex];
     if (cue === undefined) return;
-    this.runButton?.setEnabled(false);
+    // Result audio is optional: retry and continue remain available immediately.
+    this.runButton?.setEnabled(resultCue !== undefined && this.runCompleted);
     const originalText = this.resultLabel?.text ?? '';
-    const phrases = narrationService.getTranscript(cue).match(/[^。！？.!?]+[。！？.!?]?/g) ?? [];
+    const phrases = i18n.t(`narrationCaption.${cue}`).match(/[^。！？.!?]+[。！？.!?]?/g) ?? [];
     const total = phrases.reduce((sum, phrase) => sum + phrase.length, 0);
     let activePhrase = -1;
     let highlight: NarrationHighlightSequence | null = null;

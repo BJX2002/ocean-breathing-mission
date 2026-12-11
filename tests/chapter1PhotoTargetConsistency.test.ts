@@ -8,27 +8,15 @@ import zhHant from '../src/i18n/zh-Hant.json';
 import { DIVE_FIELD_TASKS } from '../src/ui/DiveTaskModel';
 
 describe('Chapter 1 photo-target consistency', () => {
-  it('uses sea-cucumber art and copy for the third historical photo clue', () => {
-    const source = readFileSync(`${process.cwd()}/src/scenes/OpeningScene.ts`, 'utf8');
-    const thirdClue = source.match(
-      /reactionKey: 'opening\.hotspot\.s3\.summary\.reaction',[\s\S]*?guideTextureKey: '([^']+)'/,
+  it('retains organism guidance while moving historical photos to the return comparison', () => {
+    const source = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
+    expect(source).toContain(
+      'historicalPhotoKeyForStation(stationId), currentPhotoKeyForStation(stationId)',
     );
-
-    expect(thirdClue?.[1]).toBe('chapter1-subject-sea-cucumber-frame-00');
+    expect(source).not.toContain('getHistoricalPhotoForStation');
     expect(zhHant['opening.guide.s3.title']).toBe('海參');
     expect(en['opening.guide.s3.title']).toBe('Sea cucumber');
-    expect(zhHant['opening.photoFishGuide']).toContain('海洋生物');
-    expect(en['opening.photoFishGuide']).toContain('Marine life');
-  });
-
-  it('uses the replacement blue-fish frame in the historical-photo guide', () => {
-    const source = readFileSync(`${process.cwd()}/src/scenes/OpeningScene.ts`, 'utf8');
-    const firstClue = source.match(
-      /reactionKey: 'opening\.hotspot\.s1\.summary\.reaction',[\s\S]*?guideTextureKey: '([^']+)'/,
-    );
-
-    expect(firstClue?.[1]).toBe('chapter1-subject-blue-damselfish-frame-00');
-    expect(source).toContain('ensureEdgeTransparentTexture(this, sourceKey, transparentKey)');
+    expect(source).toContain('ensureEdgeTransparentTexture(this, sourceKey, outputKey)');
   });
 
   it('places every assigned organism within the photograph radius of its station', () => {
@@ -87,7 +75,9 @@ describe('Chapter 1 photo-target consistency', () => {
   it('animates every fish shown in both station and organism viewfinders', () => {
     const diveSource = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
 
-    expect(diveSource).toContain('const ambientPreviewPhotos = this.getViewfinderPhotos(stationId)');
+    expect(diveSource).toContain(
+      'const ambientPreviewPhotos = this.getViewfinderPhotos(stationId)',
+    );
     expect(diveSource).toContain('fish.image.setTexture(nextTextureKey)');
     expect(diveSource).toContain('...ambientPreviewPhotos.map((photo) => photo.image)');
     expect(diveSource).toContain('getCreatureDisplayFrameKeys(spec.speciesId)');
@@ -96,10 +86,7 @@ describe('Chapter 1 photo-target consistency', () => {
   it('uses the reviewed Hong Kong species names', () => {
     const names = new Map(species.map((entry) => [entry.id, [entry.nameZh, entry.nameEn]]));
 
-    expect(names.get('blue-damselfish')).toEqual([
-      '黃尾石剎／斑氏新雀鯛',
-      'Chinese damselfish',
-    ]);
+    expect(names.get('blue-damselfish')).toEqual(['黃尾石剎／斑氏新雀鯛', 'Chinese damselfish']);
     expect(names.get('reef-grouper')).toEqual(['紅斑／香港石斑魚', 'Hong Kong grouper']);
     expect(names.get('hardy-goby')).toEqual(['深鰕虎魚／褐深鰕虎', 'Dusky frillgoby']);
     expect(names.get('silver-reef-fish')).toEqual(['火點／勒氏笛鯛', "Russell's snapper"]);

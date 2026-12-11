@@ -125,16 +125,12 @@ describe('Chapter 1 guidance flow', () => {
   });
 
   it('keeps a wrong recap answer recoverable and guards the correct transition', () => {
-    const recap = section(
-      source,
-      'private showChapter1Recap(): void',
-      'showDoQuestion(): void',
-    );
+    const recap = section(source, 'private showChapter1Recap(): void', 'showDoQuestion(): void');
 
     expect(recap).toContain('let transitioning = false;');
     expect(recap).toContain('if (transitioning) return;');
     expect(recap).not.toContain("question: 'report.recap.q4'");
-    expect(recap).toContain("question: 'report.recap.q3'");
+    expect(recap).not.toContain("question: 'report.recap.q3'");
     expect(recap).toContain('const feedbackKey =');
     expect(recap).toContain('.setText(i18n.t(feedbackKey))');
     expect(recap).toContain('${index + 1}/${questions.length}');

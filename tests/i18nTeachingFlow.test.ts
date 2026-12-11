@@ -95,30 +95,14 @@ describe('teaching-flow copy', () => {
     expect(en['lab.introStart']).toContain('start the experiment');
   });
 
-  it('auto-plays the DO bridge once without blocking progress and offers replay', () => {
-    const source = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
-    const bridge = section(source, 'private showDoBridge(): void', 'private enterChapter2(): void');
-
-    expect(bridge).toContain("i18n.t('report.doBridgeVoiceReplay')");
-    expect(bridge).toContain('if (!this.doBridgeNarrationPlayed)');
-    expect(bridge).toContain("this.playNarrationCue('report-do-bridge'");
-    expect(bridge).toContain('narrationService.isPlaying()');
-    expect(bridge).toContain('playRequiredNarration(true);');
-    expect(bridge).not.toContain('button.setEnabled(this.doBridgeNarrationCompleted);');
-    expect(bridge).toContain('voiceButton.onPress(() => playRequiredNarration(false));');
-    expect(bridge).not.toContain('SpeechSynthesisUtterance');
+  it('does not repeat the DO explanation after the survey', () => {
+    const source = readFileSync('src/scenes/DiveScene.ts', 'utf8');
+    expect(source).not.toContain('showDoBridge');
+    expect(source).not.toContain('doBridgeNarrationPlayed');
   });
 
   it('makes the historical-photo hotspot action explicit', () => {
     expect(zhHant['opening.photoHotspotHint']).toMatch(/點擊.*黃色光圈/);
     expect(en['opening.photoHotspotHint']).toMatch(/select.*yellow ring/i);
-  });
-
-  it('hides the completed evidence room while the DO explanation is open', () => {
-    const source = readFileSync(`${process.cwd()}/src/scenes/DiveScene.ts`, 'utf8');
-    const bridge = section(source, 'private showDoBridge(): void', 'private enterChapter2(): void');
-    expect(bridge).toContain('this.setReportOverlayVisible(false)');
-    expect(bridge).toContain('this.setReportOverlayVisible(true)');
-    expect(bridge).toContain('createNarrationTextSequence(');
   });
 });
